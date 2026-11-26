@@ -1,0 +1,25 @@
+name = "ollama"
+description = "Ollama local/LAN LLM server for code completion, chat & agents"
+packages = ["ollama"]
+optional = ["gpu"]
+default_port = "11484"
+default_exposure = "localhost"
+data_paths = ["~/.ollama"]
+
+[params]
+port = "11484"
+exposure = "localhost"
+
+[services.ollama]
+description = "Ollama LLM server"
+port = "{{port}}"
+exposure = "{{exposure}}"
+health_url = "http://{{bind_addr}}:{{port}}/api/tags"
+data_paths = ["~/.ollama"]
+env = { OLLAMA_HOST = "{{bind_addr}}:{{port}}" }
+command = ["ollama", "serve"]
+
+[remote]
+port = "11484"
+[remote.env]
+OLLAMA_HOST = "http://{{host}}:{{port}}"

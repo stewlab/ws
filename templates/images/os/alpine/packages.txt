@@ -1,0 +1,51 @@
+# Alpine Linux 3.20 package list for ws
+
+# ── system / CLI tools ──
+sudo
+git
+openssh-client
+curl
+wget
+unzip
+zip
+less
+tree
+mandoc
+jq
+ripgrep
+fd
+rsync
+rclone
+shadow
+util-linux
+
+# ── shells / multiplexers ──
+bash
+zsh
+fish
+tmux
+
+# ── display / wayland / audio ──
+sway
+xwayland
+cage
+wl-clipboard
+kitty
+adwaita-icon-theme
+dbus
+pipewire
+
+# ── podman & namespaces ──
+podman
+fuse-overlayfs
+catatonit
+
+# ── cross-platform QEMU user-mode ──
+qemu-aarch64
+qemu-riscv64
+
+# ── dev toolchains ──
+build-base
+go
+python3
+py3-pip

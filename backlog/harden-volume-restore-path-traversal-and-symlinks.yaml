@@ -1,0 +1,29 @@
+hash: 5d90e3b8c61472fa
+title: Harden volume restore — path traversal + absolute symlink planting
+priority: immediate
+status: completed
+branch: fix/volume-restore-traversal-guard
+tags:
+- ws,security,volume,restore,tar,zip-slip,integration-campaign
+relations: []
+depends_on: null
+supersedes: null
+created: 2026-11-14 18:20
+updated: 2026-11-17 15:55
+problem: |-
+  Integration campaign (track D7): extractTarGz (internal/runtime/volume.go:423-464)
+  joins header.Name with filepath.Join and no validation — a malicious archive can
+  write outside the volume mountpoint (Zip Slip) and plants absolute symlinks
+  unchecked (restore planted badlink → /etc/passwd, exit 0). The same gap exists
+  in RestoreOS bundle extraction (volume.go:331-352) and the alpine-helper
+  fallback path. No filepath.IsLocal / os.Root usage anywhere in restore paths.
+  macOS runtime escape was masked only by the busybox helper sanitizing ../..
+  members; the Go direct path is reachable on Linux hosts. Contrast: ws storage
+  restore IS allow-listed (runtime/storage.go:114-134).
+solution: |-
+  Validate every tar header before writing: filepath.IsLocal(header.Name),
+  reject absolute/.. targets and symlink Linknames that resolve outside the
+  destination (walk Linkname against destDir), prefer os.Root (Go 1.24) for
+  scoped extraction; apply the same guard to RestoreOS and document the helper
+  fallback. Add unit tests with malicious archives (../../escape, absolute
+  symlink, absolute member).

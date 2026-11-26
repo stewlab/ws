@@ -1,0 +1,27 @@
+# ws rust image — build toolchain plus the native prerequisites -sys
+# crates commonly need (openssl, udev, sqlite). rustup itself lives in the
+# persistent home volume via `ws task rust-setup`, not in the image.
+sudo
+git
+curl
+wget
+jq
+ripgrep
+fd-find
+bat
+eza
+less
+man-db
+tmux
+fish
+bash
+
+# ── Rust build prerequisites ──────────────────────────────────────────────
+build-essential
+pkg-config
+clang
+lld
+libssl-dev
+libudev-dev
+libsqlite3-dev
+musl-tools

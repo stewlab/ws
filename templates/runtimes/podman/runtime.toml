@@ -1,0 +1,130 @@
+id = "podman"                    # REQUIRED, must equal directory name
+name = "Podman"                  # display name (TUI, status, errors)
+description = "Daemonless rootless OCI engine"
+platforms = ["linux", "darwin"]  # GOOS allowlist; default = all platforms
+auto_priority = 20               # auto-probe order, ascending; default 100.
+                                 # spod (native, linux-only) probes at 0 — unchanged.
+
+binaries = ["podman"]            # exec.LookPath candidates, first hit wins; default [id]
+
+[version]                        # OPTIONAL probe; omit to skip
+args = ["--version"]
+regex = 'podman version ([0-9]+)\.([0-9]+)'
+minimum = "4.0"                  # OPTIONAL; unparseable output = warning, never a block
+
+[connection]                     # how the client reaches the engine
+mode = "local"                   # local | socket | remote (default local)
+env = ["CONTAINER_HOST"]         # env vars that, when set, are trusted verbatim and
+                                 # skip socket probing (docker module: ["DOCKER_HOST"])
+preflight = ["podman", "machine", "inspect"]
+reachability = "machine"         # ws auto-starts the machine when inspect reports a stopped state   # OPTIONAL argv; failure in auto mode
+                                               # yields the module's hint text instead of a raw error
+
+[capabilities]                   # ALL default false. The run/exec/volume paths
+                                 # consult these instead of branching on engine names.
+                                 # Requested feature + false capability => ONE
+                                 # actionable error naming the capability and fix.
+keep_id = true                   # --userns=keep-id supported
+userns = true
+user_override = true             # --user
+label_disable = true             # --security-opt label=disable (SELinux)
+nested_unmask = true             # --security-opt unmask=all
+no_new_privileges = true
+seccomp_profile = true
+cgroup_pids = true               # --pids-limit
+shm_size = true
+init_process = true              # --init
+devices = true                   # --device (kvm/fuse/tun/dri/snd)
+host_network = true
+port_publish = true
+add_host_gateway = true          # --add-host <name>:host-gateway
+read_only_rootfs = true
+tmpfs = true
+mount_opts = true                # :ro/:Z/:z suffixes
+arch_select = true               # --arch on pull (foreign sysroot path)
+multi_arch = true
+vm_device_passthrough = true     # engine fronted by a VM: /dev nodes resolve
+                                 # INSIDE the VM, so host-side existence probes
+                                 # miss them (nested fuse/tun on macOS hosts)
+build = true                     # image build (false => pull-only, spod-style)
+cp = true
+exec = true
+logs = true
+inspect = true
+stats = true
+nvidia_cdi = true
+strict = true
+microvm = true                  # podman + krun (checked at request time)
+keep_id_fallback = "--user {uid}:{gid}"   # argv fragment used when keep_id=false
+                                          # but user mapping is still wanted
+
+[capabilities.darwin]
+# VERIFY(w3) RESOLVED on a real Mac (podman machine, 2026-11-14): keep-id
+# works — the root-start flow (--userns=keep-id --user 0, same as Linux)
+# lets the entrypoint provision + write sudoers, and bind writes land as the
+# macOS user via the VM mapping. It REPLACED a keep_id = false override that
+# used --user <uid>:<gid>: podman auto-injects a passwd entry for that uid
+# copied from the VM's own user db (podman machine's "core" user, locked
+# password), the entrypoint then sees "already the target user" and skips
+# provisioning entirely — no passwordless sudo, every pacman call stuck at a
+# password prompt. No darwin override needed; keep_id = true (base) applies.
+
+# Arg fragments: placeholders {name} {hostname} {k} {v} {n} {size} {network} {bind}
+# {host_port} {container_port} {ip} {src} {dst} {opts} {dev} {uid} {gid} {tag} {file}
+# {context} {ref} {tail} {old} {new} {timeout} {arch} {platform} {path} {cmd}.
+# Unknown placeholder = load error (typo protection). Absent fragment whose
+# capability is true = load error. Unknown [args] key = warning (extensibility).
+[args]
+name = ["--name", "{name}"]
+hostname = ["--hostname", "{hostname}"]
+label = ["--label", "{k}={v}"]
+userns_keep_id = ["--userns", "keep-id"]
+user = ["--user", "{uid}:{gid}"]
+security_label_disable = ["--security-opt", "label=disable"]
+security_unmask_all = ["--security-opt", "unmask=all"]
+security_no_new_privileges = ["--security-opt", "no-new-privileges"]
+seccomp = ["--security-opt", "seccomp={path}"]
+pids_limit = ["--pids-limit", "{n}"]
+shm_size = ["--shm-size", "{size}"]
+init = ["--init"]
+network_host = ["--network", "host"]
+network = ["--network", "{network}"]
+publish = ["-p", "{bind}:{host_port}:{container_port}"]
+extra_host = ["--add-host", "{name}:{ip}"]
+volume = ["-v", "{src}:{dst}{opts}"]
+device = ["--device", "{dev}"]
+env = ["-e", "{k}={v}"]
+entrypoint = ["--entrypoint", "{cmd}"]
+detach = ["-d"]
+interactive = ["-i", "-t"]
+arch = ["--arch", "{arch}"]
+platform = ["--platform", "{platform}"]
+
+# Standalone operations: argv prepended to the binary. Per-module variants
+# live here (e.g. docker/nerdctl inspect uses {{.Config.Image}}; nerdctl
+# image inspect differs). The double-brace text is a Go template passed
+# through to the engine CLI, not a ws placeholder.
+[ops]
+inspect_container = ["container", "inspect", "--format", "{{.State.Status}}|{{.Config.Cmd}}|{{.ImageName}}"]
+image_exists = ["image", "inspect", "{ref}"]
+image_build = ["build", "-t", "{tag}", "-f", "{file}"]
+image_rm = ["rmi", "-f", "{ref}"]
+container_start = ["start", "{name}"]
+container_stop = ["stop", "-t", "{timeout}", "{name}"]
+container_rm = ["rm", "-f", "{name}"]
+container_rename = ["rename", "{old}", "{new}"]
+container_logs = ["logs", "--tail", "{n}", "-f", "{name}"]
+container_exec = ["exec", "-i"]
+volume_ls = ["volume", "ls", "--format", "{{.Name}}|{{.Driver}}|{{.Mountpoint}}"]
+volume_rm = ["volume", "rm", "-f", "{name}"]
+image_save_oci = ["save", "--format", "oci-archive", "{ref}", "{path}"]   # enables
+                                   # ImportExternalImage bridging; absent = unbridgeable
+image_load = ["load", "-i", "{path}"]
+
+[env]                            # env set on EVERY runtime invocation (usually empty)
+
+[gui]
+# X11 display host reachable from inside containers on this engine. Podman
+# machine (macOS) bridges container→host traffic on the macOS host itself, so
+# the host X server (XQuartz) is reached via host.containers.internal over TCP.
+x11_display_host = "host.containers.internal"

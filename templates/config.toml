@@ -1,0 +1,129 @@
+# Workspace Container Configuration (ws)
+# Reference configuration showing every section with its accepted values.
+# Exported via 'ws template export config'; edit manually or via 'ws config' / 'ws tui'.
+
+version = "1"
+default_profile = "default"
+
+[defaults]
+# Runtime engine: auto (embedded spod on Linux; host engine elsewhere) | spod | podman | docker | nerdctl
+# spod pulls and builds images (no layer cache), uses host networking and maps
+# your host UID/GID into the container; it has no cgroup limits or CDI.
+runtime = "auto"
+
+# Base OS: arch | ubuntu | fedora | alpine | freebsd (ubuntu: real
+# multi-arch images — native arm64 on Apple Silicon)
+os = "ubuntu"
+
+# Target CPU architecture: native | x86_64 | aarch64 | riscv64
+# "native" is preserved in saved configs and resolves to the host architecture
+# at runtime, keeping configs portable across x86_64 and arm64 hosts. Aliases
+# (amd64, arm64) are normalized on load.
+# The official Arch image is x86_64-only: on an arm64 host it runs under
+# qemu-user emulation. ubuntu/fedora/alpine publish real multi-arch images.
+arch = "native"
+
+# Desktop GUI integration mode:
+#   sway   - Nested tiling Wayland desktop with 2-way clipboard & Kitty
+#   labwc  - Nested floating/stacking Wayland desktop with Waybar taskbar
+#   cage   - Single-window Wayland kiosk containment
+#   direct - Host Wayland display with isolated container-local Xwayland
+#   x11    - Host X server passthrough: unix socket on Linux, XQuartz over
+#            TCP on macOS (see docs/macos-gui.md)
+#   none   - Headless CLI environment
+# sway/labwc/cage/direct attach to a HOST Wayland session (Linux desktops);
+# macOS has none — use "x11" there (XQuartz X11 forwarding). Windows must
+# stay on "none".
+gui_mode = "none"
+
+# User home directory isolation:
+#   isolated - Named volume at /home/<user> (keeps host home clean)
+#   host     - Bind mount host $HOME (shares host auth & dotfiles)
+#   none     - Ephemeral writable container layer
+home_mode = "isolated"
+
+# Network: host (required by spod) | private (external runtimes; isolated with host-gateway)
+network_mode = "host"
+
+# Runtime directory sharing: minimal (sockets only) | all
+share_runtime = "minimal"
+
+# Podman in container: off (default) | nested (fuse-overlayfs) | shared (host podman.sock)
+nested_container_mode = "off"
+
+# What a run does when the config or image recipe changed after the container
+# was created: ask (default, confirm before replacing) | auto (recreate without
+# asking) | off (warn and keep the stale container). Recreating discards the
+# container layer; named volumes and the workspace bind survive.
+# recreate = "ask"
+
+shm_size = "2g"
+pids_limit = 8192
+terminal = "kitty"
+shell = "/bin/bash"
+
+# Optional path overrides (absolute or relative to workspace root):
+# containerfile = "container/distros/arch/Containerfile"
+# packages_file = "container/distros/arch/packages.txt"
+# entrypoint = "container/common/entrypoint.sh"
+
+[hardware]
+gpu = true       # Bind /dev/dri and NVIDIA device nodes (spod: device binds, no CDI)
+audio = true     # Passes PulseAudio / PipeWire native socket
+kvm = true       # Passes /dev/kvm virtualization device
+
+# Default mounts (supports ~ expansion for host and container home)
+[[mounts]]
+source = "~/.agents/skills"
+target = "~/.agents/skills"
+
+[[mounts]]
+source = "~/.local/share/stewlab"
+target = "~/.local/share/stewlab"
+
+[envs]
+COLORTERM = "truecolor"
+
+# ── Preconfigured Profiles ──────────────────────────────────────────────────
+
+[profiles.arch]
+os = "arch"
+container_name = "ws-arch"
+
+[profiles.ubuntu]
+os = "ubuntu"
+container_name = "ws-ubuntu"
+gui_mode = "labwc"
+shell = "/bin/bash"
+
+[profiles.fedora]
+os = "fedora"
+container_name = "ws-fedora"
+shell = "/bin/bash"
+
+[profiles.alpine]
+os = "alpine"
+container_name = "ws-alpine"
+gui_mode = "direct"
+shell = "/bin/sh"
+
+[profiles.freebsd]
+os = "freebsd"
+container_name = "ws-freebsd"
+gui_mode = "none"
+shell = "/bin/sh"
+
+[profiles.cross-arm64]
+os = "ubuntu"
+arch = "aarch64"
+container_name = "ws-arm64"
+qemu_mode = "container-static"
+
+# Nested labwc desktop (waybar + kitty). Needs a host Wayland session:
+# headless hosts keep the default gui_mode = "none".
+[profiles.desktop]
+os = "ubuntu"
+arch = "native"
+gui_mode = "labwc"
+shell = "/bin/bash"
+container_name = "ws-desktop"

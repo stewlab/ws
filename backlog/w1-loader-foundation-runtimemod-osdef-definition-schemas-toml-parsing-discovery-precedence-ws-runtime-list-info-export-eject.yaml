@@ -1,0 +1,187 @@
+hash: 80f4140afe617845
+title: 'W1 loader foundation: runtimemod/osdef definition schemas, TOML parsing, discovery precedence, ws runtime list/info/export/eject'
+priority: high
+status: completed
+branch: null
+tags:
+- runtime
+- modules
+- os
+- loader
+- config
+relations:
+- type: related_to
+  target: plugin-architecture-spod-sole-native-runtime-declarative-runtime-os-service-modules-capability-negotiation-real-macos-support
+depends_on: null
+supersedes: null
+created: 2026-11-11 22:00
+updated: 2026-11-17 15:55
+completed: 2026-11-17
+problem: |
+  Child w1 of the plugin-architecture epic (read its §2 for the verified inventory and §3.1
+  for the full runtime.toml schema — that schema is the contract this card implements).
+  There is no declarative loader for runtime or OS definitions: a runtime is a hard-coded
+  "dialect" string (internal/runtime/detector.go:23), the OS catalog is a Go map
+  (internal/osinfo/osinfo.go:58-121), and service-module definitions lack the
+  platforms/requires_features/packages_overrides/[remote] fields the epic needs. Nothing can
+  be extracted until definitions can be parsed, validated and discovered from three
+  precedence layers with a management command. This card delivers ONLY the foundation — no
+  existing behavior changes, no dialect branch is touched yet.
+solution: |
+  GOAL: parse + validate + discover runtime/OS/module definitions and manage them from the
+  CLI, exactly mirroring the proven service-module pattern (internal/module/module.go:18-31
+  Definition; :37-82 Discover with precedence builtin templates/modules/*/module.toml →
+  ~/.config/ws/modules/* → .ws/modules/*; :84-107 loadFromDir; cmd_module.go list/info).
+
+  FILES (new unless marked):
+  - internal/runtimemod/definition.go — Definition struct mirroring epic §3.1 runtime.toml
+    (id, name, description, platforms, auto_priority, binaries, [version]{args,regex,minimum},
+    [connection]{mode,env,preflight}, [capabilities] bool set + keep_id_fallback, [args]
+    map[string][]string fragments, [ops] map[string][]string, [env] map[string]string).
+    TOML tags via github.com/pelletier/go-toml/v2 (already a dependency).
+  - internal/runtimemod/discover.go — Discover(wsRoot string) (map[string]Definition, error):
+    (1) builtin embedded templates/runtimes/<id>/runtime.toml via template.TemplateFS
+    (fs.ReadDir pattern copied from module.go:40-61; TemplateFS is set in main.go:26);
+    (2) ~/.config/ws/runtimes/<id>/runtime.toml; (3) .ws/runtimes/<id>/runtime.toml.
+    Later layers OVERWRITE earlier ones (same id wins by proximity). Each Definition
+    records source: "builtin" | "user" | "workspace".
+  - internal/runtimemod/validate.go — Validate(d Definition) error implementing:
+    id non-empty AND equals its directory name; platforms values ∈ {linux, darwin, windows,
+    freebsd, openbsd, netbsd} (reject typos with the value and the allowed set);
+    auto_priority ≥ 0; every capability that is true has its required [args] fragment
+    present (mapping table as package data: keep_id→userns_keep_id, user_override→user,
+    label_disable→security_label_disable, nested_unmask→security_unmask_all,
+    no_new_privileges→security_no_new_privileges, seccomp_profile→seccomp,
+    cgroup_pids→pids_limit, shm_size→shm_size, init_process→init, port_publish→publish,
+    add_host_gateway→extra_host, arch_select→arch); every placeholder used in fragments ∈
+    the registry {name hostname k v n size network bind host_port container_port ip src dst
+    opts dev uid gid tag file context ref tail old new timeout arch platform path cmd} —
+    unknown placeholder = error naming fragment + placeholder; [ops] keys ∈ the known
+    operation set {inspect_container image_exists image_build image_rm container_start
+    container_stop container_rm container_rename container_logs container_exec volume_ls
+    volume_rm image_save_oci image_load}; unknown [args] key or top-level key = WARNING to
+    stderr (extensibility), never an error. keep_id_fallback only used when keep_id=false.
+  - internal/runtimemod/definition_test.go — see TESTS.
+  - internal/cli/cmd_runtime.go — new `ws runtime` group: `list` (table: ID, NAME, SOURCE,
+    PLATFORMS, BINARY — sorted by id; style after cmd_module.go list), `info <id>` (full
+    definition + resolved binary via exec.LookPath over binaries), `export [id] [dir]`
+    (default .ws/runtimes — copies the builtin definition out, style after
+    cmd_template.go:24-66 `ws template export`), `eject` alias for export (same alias
+    pattern as cmd_template.go).
+  - internal/cli/root.go — register newRuntimeCommand (one line next to the existing
+    module command registration call site).
+  - templates/runtimes/podman/runtime.toml — the ONE exemplar, copied verbatim from epic
+    §3.1 (proves embed + parse + discover + list). The other three templates land in w2/w3.
+  - internal/osinfo/osdef.go + osdef_test.go — OS definition type + Parse + Validate +
+    Discover with the SAME precedence for os.toml: templates/os/<id>/os.toml (builtin, via
+    TemplateFS) → ~/.config/ws/os/<id>/os.toml → .ws/container/os/<id>/os.toml (that last
+    dir is already the ejection target — osinfo.go:150-210). Fields per epic §3.2. In w1
+    this is PARSE-ONLY: osinfo.Get/List/registry keep their Go map (w4 swaps the source).
+    Validate: id == dirname; gui_modes ⊆ {none,sway,labwc,cage,direct,x11}; [install] and
+    [upgrade] required, [clean] optional; command values stay argv arrays.
+  - internal/module/module.go — extend Definition with Platforms []string,
+    RequiresFeatures []string, PackagesOverrides map[string][]string, Remote *RemoteSpec
+    (Port string; Env map[string]string) — parsed but NOT consumed yet (consumers land in
+    w5). Unknown-key behavior for module.toml unchanged (go-toml ignores unknown today —
+    keep, document in test).
+  - internal/module/module_test.go — parse tests for the new fields.
+
+  TYPES/SIGNATURES (exact):
+  type Definition struct { ID, Name, Description string; Platforms []string;
+    AutoPriority int; Binaries []string; Version VersionProbe; Connection ConnectionSpec;
+    Capabilities map[string]bool; KeepIDFallback string; Args map[string][]string;
+    Ops map[string][]string; Env map[string]string; Source string }
+  func Parse(data []byte, dirName string) (Definition, error)
+  func Discover(wsRoot string) (map[string]Definition, error)
+  func List(wsRoot string) ([]Definition, error)  // sorted by ID
+  func (d Definition) Validate() error
+  (osdef mirrors this shape with type OSDefinition; module gains plain struct fields.)
+
+  STEPS:
+  1. internal/runtimemod/definition.go + Parse, with the epic §3.1 exemplar TOML as a test
+     fixture string (template file lands in step 5).
+  2. discover.go with the three layers; TemplateFS nil-safe fallback to reading
+     ../../templates/runtimes from disk (copy the fallback pattern module.go:62-69).
+  3. validate.go with the capability→fragment table and placeholder registry as
+     package-level vars so w2 can extend them without touching call sites.
+  4. osdef.go parse+validate+discover (parse-only integration).
+  5. Ship templates/runtimes/podman/runtime.toml (verbatim epic §3.1) + wire an export
+     category "runtimes" in internal/template/template.go (follows the existing
+     per-category filter pattern at template.go:142-145).
+  6. cmd_runtime.go list/info/export/eject + root.go registration.
+  7. module.go field extensions + tests.
+  8. Run `go build ./... && go vet ./... && go test ./internal/runtimemod/
+     ./internal/osinfo/ ./internal/module/` — all green; full `go test ./...` unchanged
+     (nothing else consumes the new packages yet).
+
+  TESTS (definition_test.go / osdef_test.go):
+  - Precedence: builtin overridden by user overridden by workspace (t.TempDir() dirs; if
+    module_test.go stubs TemplateFS, reuse its approach, else refactor Discover to accept
+    an fs.FS internally while the public signature stays).
+  - Malformed table (each → error containing file path + field name): id/dirname mismatch;
+    platforms = ["macos"] (invalid — must be "darwin"); capability true + fragment missing
+    (keep_id=true, no userns_keep_id fragment); placeholder typo {uidd}; TOML syntax
+    error; [ops] unknown key (error); [args] unknown key (WARNING only — assert output,
+    exit 0).
+  - Exemplar parse: the shipped podman runtime.toml parses + validates clean.
+  - Eject round-trip: export builtin podman → edit the copy in .ws/runtimes/podman →
+    Discover reports source "workspace" and the edited field.
+  - osdef: parse the epic §3.2 arch example; malformed gui_modes error; argv arrays
+    preserved (no shell-string coercion).
+  - module: new fields parse; nil Remote tolerated.
+
+  ACCEPTANCE: see acceptance_criteria below. The epic's grep gate is NOT expected to pass
+  yet (that is w2's job).
+
+  RISK: schema churn when w2/w3 encode real docker/nerdctl/apple-container differences.
+  Mitigation: placeholders and fragment keys are open sets (unknown [args] key = warning);
+  the capability→fragment requirement table is data, not code. Rollback: additive package +
+  one new command group + one template file; single-commit revert leaves main intact.
+  EFFORT: M (2-3 days).
+progress: |
+  2026-11-11 — Owner decision OQ7 applied (binding): `ws runtime export` defaults to the
+  workspace (.ws/runtimes/), user-global (~/.config/ws/runtimes/) available via flag —
+  the solution text above already implements this default.
+
+  2026-11-11 — IMPLEMENTED on feat/w1-loader-foundation (ws main @ ef1258c0):
+  internal/runtimemod (definition/discover/validate + 11 tests), internal/osinfo osdef.go
+  (parse-only, 7 tests), module.go Platforms/RequiresFeatures/PackagesOverrides/RemoteSpec
+  (2 tests), `ws runtime list|info|export|eject` (cmd_runtime.go + root.go registration),
+  template export category "runtimes", shipped templates/runtimes/podman/runtime.toml.
+  Key implementation note: go-toml/v2 `toml:",inline"` only supports structs, NOT maps —
+  [capabilities] is therefore parsed manually from the raw document (keep_id_fallback
+  string vs boolean flags). go build/vet clean; full `go test ./...` 14/14 packages ok;
+  live smoke: ws runtime list/info/export verified with the real embedded template.
+affected_files:
+- internal/runtimemod/definition.go
+- internal/runtimemod/discover.go
+- internal/runtimemod/validate.go
+- internal/runtimemod/definition_test.go
+- internal/osinfo/osdef.go
+- internal/osinfo/osdef_test.go
+- internal/module/module.go
+- internal/module/module_test.go
+- internal/cli/cmd_runtime.go
+- internal/cli/root.go
+- internal/template/template.go
+- templates/runtimes/podman/runtime.toml
+risks: |
+  Schema over-fit: designing only for podman/docker/nerdctl would break the moment a user's
+  module needs an unknown flag — hence warning-not-error for unknown arg/ops keys and a
+  data-driven capability table. Precedence bugs (a workspace copy silently ignored) are the
+  classic failure — the precedence test must assert the WINNING value, not just presence.
+  TemplateFS coupling: module.go's embedded-FS fallback logic is subtle; copy it, do not
+  reinvent it.
+acceptance_criteria:
+- text: '`ws runtime list` shows the builtin podman exemplar plus any user (~/.config/ws/runtimes) and workspace (.ws/runtimes) definitions with a SOURCE column, sorted by id'
+  done: true
+- text: '`ws runtime info podman` prints the full parsed definition and the exec.LookPath-resolved binary; `ws runtime export podman` (alias `eject`) writes an editable copy that overrides the builtin after edit'
+  done: true
+- text: Discovery precedence is test-proven — a workspace definition shadows a user definition shadows the builtin of the same id
+  done: true
+- text: Every malformed-spec case in the TESTS table fails with an error naming the file and the offending field; unknown [args]/top-level keys only warn
+  done: true
+- text: internal/osinfo parses + validates os.toml definitions with the same precedence (parse-only; Get/List still read the Go registry) and the arch exemplar from the epic parses clean
+  done: true
+- text: module.toml parses platforms/requires_features/packages_overrides/[remote] with nil-tolerance; `go test ./...` is green with zero behavior change to existing commands
+  done: true

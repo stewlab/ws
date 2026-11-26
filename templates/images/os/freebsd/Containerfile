@@ -1,0 +1,20 @@
+# ws dev environment — FreeBSD 14.2
+FROM docker.io/library/freebsd:14.2
+
+COPY packages.txt /tmp/ws-container/
+
+RUN set -eux; \
+    pkg update -f; \
+    grep -vE '^[[:space:]]*(#|$)' /tmp/ws-container/packages.txt | xargs pkg install -y; \
+    rm -rf /tmp/ws-container
+
+# Common login PATH setup
+RUN printf 'export PATH="$HOME/.local/bin:$PATH"\n' > /etc/profile.d/ws-local-bin.sh 2>/dev/null || true
+
+# Common entrypoint script
+COPY entrypoint.sh /usr/local/bin/ws-entrypoint
+RUN chmod +x /usr/local/bin/ws-entrypoint 2>/dev/null || true
+
+ENV WS_IN_CONTAINER=1
+WORKDIR /workspace
+CMD ["/usr/local/bin/ws-entrypoint", "sh"]

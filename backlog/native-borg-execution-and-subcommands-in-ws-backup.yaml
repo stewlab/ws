@@ -1,0 +1,61 @@
+hash: 69f72bd9fd7a4595
+title: Native Borg Execution and Subcommands in ws backup
+priority: high
+status: in-progress
+branch: feat/homelab-e2e-verification
+tags:
+- backup
+- borg
+- rclone
+- cli
+relations: []
+depends_on: null
+supersedes: null
+created: 2026-11-07 03:20
+updated: 2026-11-07 03:20
+completed: null
+problem: |
+  ws backup fails when .ws/borgmatic.yaml is not present, and lacks subcommands (create, list, verify, init) expected by verification guides.
+solution: |
+  Implement native borg create/list/check/prune and rclone sync fallback in cmd_backup.go using declarative [backup] config from config.toml when borgmatic is absent, and add create/list/verify/init subcommands.
+progress: |
+  2026-11-12 (feat/backup-local-repo-and-rclone-source): local/remote repo hardening on the native path.
+  - Dry runs never write: repo auto-init is gated on !dryRun; a dry run only
+    announces "[dry-run] would initialize" (previously MkdirAll+borg init ran
+    even under --dry-run).
+  - Unmounted-drive guard: a local repo whose parent directory is missing
+    fails with a clear error before any write instead of creating a repo at
+    the mountpoint.
+  - New [backup].rclone_source overrides the rclone mirror source for sync
+    and verify --gdrive; ssh:// repos can mirror via an sftp remote (rclone
+    cannot read ssh:// URLs), local repos default to the repo path itself.
+  - Regression tests in internal/cli/cmd_backup_test.go (argv-recording stubs).
+  2026-11-12 (same branch): --target container support.
+  - [backup].target = "host"|"container" + --target on ws backup/backup-verify;
+    borgDispatcher dispatches the same borg/borgmatic/rclone argv through
+    execInWorkspaceContainer (passphrase resolved on the host, injected via
+    exec env; BORG_* overrides only, empty values dropped).
+  - Fixed a latent runtime bug found by the container dry-run: both exec-path
+    callers sliced off BuildExecArgs' "exec" subcommand, so podman-style
+    runtimes got "podman -u ..." and failed (only spod workspaces worked).
+    BuildExecArgs now always returns ["exec", ...]; RuntimeCmd adds the spod
+    prelude. Verified: dry-run dispatch into a live podman container; throwaway
+    container probe confirmed repo visible, SHARED ro / CHEAP4TB rw, and
+    borg/borgmatic/rclone present in the image. Real-repo end-to-end inside
+    the container remains for the owner (passphrase-gated, needs ws recreate
+    for the new mounts).
+
+affected_files:
+- internal/cli/cmd_backup.go
+- internal/config/config.go
+risks: |
+
+acceptance_criteria:
+- text: ws backup create runs native borg create and rclone sync without requiring borgmatic
+  done: false
+- text: ws backup list lists archives from configured repository
+  done: false
+- text: ws backup verify checks repository and archive integrity
+  done: false
+- text: ws backup init initializes repository if uninitialized
+  done: false

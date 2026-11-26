@@ -1,0 +1,33 @@
+hash: 0d72299a48f95b63
+title: Non-Interactive Forgejo App Config Seeding and Atomic Dump Reliability
+priority: high
+status: in-progress
+branch: feat/homelab-e2e-verification
+tags:
+- forgejo
+- server
+- templates
+- backup
+relations: []
+depends_on: null
+supersedes: null
+created: 2026-11-07 03:20
+updated: 2026-11-07 03:20
+completed: null
+problem: |
+  First start of Forgejo container service requires web installer if app.ini is absent, blocking headless API creation, runner registration, and dumps.
+solution: |
+  Auto-seed app.ini with INSTALL_LOCK = true, SQLite3 DB, Actions, and Packages on first launch, and pass --tempdir /tmp in backup-forgejo task.
+progress: |
+
+affected_files:
+- templates/profiles/server/config.toml
+- templates/profiles/server/ws.lua
+- templates/modules/forgejo/module.toml
+risks: |
+
+acceptance_criteria:
+- text: Forgejo starts immediately in locked production mode with REST API enabled
+  done: false
+- text: ws task backup-forgejo creates atomic dump cleanly without tempdir errors
+  done: false

@@ -1,0 +1,63 @@
+hash: f78600bf055befa3
+title: Add Multi-Workspace Dashboard TUI (Browse and Control All ws Containers)
+priority: medium
+status: backlog
+branch: null
+tags:
+- tui
+- dashboard
+- multi-workspace
+- containers
+- ux
+relations: []
+depends_on: null
+supersedes: null
+created: 2026-11-02
+updated: 2026-11-02
+completed: null
+
+problem: |
+  ws manages exactly one workspace: the current directory and its
+  .ws/config.toml. A user with several workspaces has no way to see or
+  control them together — status requires cd-ing into each directory,
+  and nothing lists which ws containers exist across engines.
+
+solution: |
+  1. Stamp ws.workspace=<abs path> alongside the existing ws.* labels at
+     create time (internal/runtime/builder.go sets ws.init/ws.os/...).
+  2. Add runtime.ListContainers per dialect filtering label ws.init=1
+     (podman ps -a --filter label=ws.init=1 --format json; the spod ps
+     equivalent; docker/nerdctl analogues).
+  3. Registry fallback ~/.config/ws/workspaces.json updated on each
+     successful run (path, container, runtime) for containers whose
+     labels predate ws.workspace.
+  4. New `ws dashboard` subcommand: list of workspaces (name, OS,
+     runtime, running state, drift) with tabbed/arrow navigation,
+     reusing the existing TUI views (status, runtime, os, config)
+     against the selected workspace.
+  5. Actions re-exec ws with cmd.Dir = workspace path (the pattern the
+     dashboard already uses to spawn `ws init`, internal/tui/app.go).
+
+progress: |
+  Proposed 2026-11-02 during the run-quality work. Not started.
+  Naming: a `ws dashboard` subcommand over a --manager flag — bare
+  `ws` already launches the TUI on a tty, and a mode-swapping root
+  flag fights cobra's model.
+
+affected_files:
+- internal/tui/
+- internal/runtime/
+- internal/cli/root.go
+
+risks: |
+  1. Workspace paths move or vanish — registry entries need staleness handling.
+  2. Enumeration formats differ per engine — normalize into one struct early.
+  3. Acting on a busy workspace must reuse the confirm-before-recreate rules.
+
+acceptance_criteria:
+- text: ws dashboard lists every ws-created container across spod and podman with live status
+  done: false
+- text: selecting a workspace shows its config and status; run/stop/recreate/clean act on it
+  done: false
+- text: bare ws and per-directory behavior are unchanged
+  done: false

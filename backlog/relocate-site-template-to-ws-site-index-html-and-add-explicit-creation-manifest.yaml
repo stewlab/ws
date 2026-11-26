@@ -1,0 +1,30 @@
+hash: 6d64044636599495
+title: Relocate site template to .ws/site/index.html and add explicit creation manifest
+priority: high
+status: completed
+branch: feat/homelab-e2e-verification
+tags:
+- cli
+- init
+- site
+- transparency
+relations: []
+depends_on: null
+supersedes: null
+created: 2026-11-07 21:58
+updated: 2026-11-07 22:05
+completed: 2026-11-07 22:05
+problem: |
+  index.html in workspace root pollutes user git repositories, and init lacks an explicit file creation manifest
+solution: |
+  Relocate exported site to .ws/site/index.html, teach web and sites to serve it, and print full file creation manifest on init
+progress: |
+
+affected_files:
+- internal/cli/cmd_init.go
+- internal/web/server.go
+- templates/profiles/server/config.toml
+- templates/modules/sites/module.toml
+risks: |
+
+acceptance_criteria: []

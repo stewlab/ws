@@ -1,0 +1,26 @@
+hash: 8817197658402f22
+title: Remove redundant port column and clean service descriptions
+priority: high
+status: completed
+branch: feat/homelab-e2e-verification
+tags:
+- cli
+- services
+- ux
+- tui
+relations: []
+depends_on: null
+supersedes: null
+created: 2026-11-08 00:45
+updated: 2026-11-08 00:49
+completed: 2026-11-08
+problem: |
+  ws status and service tables show port in PORT column, ACCESS URL, and DESCRIPTION redundantly
+solution: |
+  Remove PORT column from CLI/TUI service tables and strip (:port) annotations from descriptions
+progress: |
+
+affected_files: []
+risks: |
+
+acceptance_criteria: []

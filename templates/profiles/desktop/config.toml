@@ -1,0 +1,43 @@
+# ws Desktop Container Configuration
+# A nested Wayland desktop inside the container: labwc compositor with a
+# waybar taskbar, kitty terminal, 2-way clipboard.
+#
+# Requires a HOST Wayland session (Linux desktops). The nested compositor
+# attaches to the host's wayland socket, so Windows — which has none — fails
+# with "ws-labwc: no compositor socket"; use gui_mode = "none" there. On
+# macOS use gui_mode = "x11" instead (XQuartz X11) — see docs/macos-gui.md.
+#
+# os/arch stay "native" so the desktop runs at full speed on x86_64 and
+# arm64 hosts alike; Ubuntu publishes official multi-arch images.
+#
+# Start with: ws init --template desktop
+
+version = "1"
+default_profile = "default"
+
+[defaults]
+os = "ubuntu"
+arch = "native"
+runtime = "auto"
+gui_mode = "labwc"       # nested Wayland desktop — needs host Wayland
+home_mode = "isolated"
+network_mode = "host"
+share_runtime = "minimal"
+nested_container_mode = "off"
+shm_size = "2g"
+pids_limit = 8192
+container_name = "ws-desktop"
+shell = "/bin/bash"
+terminal = "kitty"
+
+[hardware]
+gpu = true               # /dev/dri for the desktop, when the host has it
+audio = true             # PipeWire/PulseAudio socket
+kvm = true
+
+[envs]
+COLORTERM = "truecolor"
+
+[security]
+default_exposure = "localhost"
+sandbox = "standard"

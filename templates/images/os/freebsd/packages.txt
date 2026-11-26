@@ -1,0 +1,28 @@
+# FreeBSD 14.2 package list for ws
+
+# ── system / CLI tools ──
+sudo
+git
+curl
+wget
+unzip
+zip
+less
+tree
+mandoc
+jq
+ripgrep
+fd-find
+rsync
+rclone
+
+# ── shells / multiplexers ──
+bash
+zsh
+fish
+tmux
+
+# ── dev toolchains ──
+gmake
+go
+python3

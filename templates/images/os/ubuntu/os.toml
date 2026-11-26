@@ -1,0 +1,16 @@
+id = "ubuntu"
+name = "Ubuntu 24.04 LTS"
+description = "Long-term-support release with a conservative, widely compatible package set"
+base_image = "docker.io/library/ubuntu:24.04"
+package_manager = "apt"
+default_shell = "/bin/bash"
+default_terminal = "kitty"
+gui_modes = ["sway", "labwc", "cage", "direct", "none"]
+supports_nested = true
+arches = ["x86_64", "aarch64", "armhf", "riscv64", "ppc64le", "s390x"]
+
+[install]
+command = ["apt-get", "update"]
+
+[upgrade]
+command = ["sh", "-c", "sudo apt-get update && sudo DEBIAN_FRONTEND=noninteractive apt-get upgrade -y"]

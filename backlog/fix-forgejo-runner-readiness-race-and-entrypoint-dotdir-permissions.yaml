@@ -1,0 +1,28 @@
+hash: 6bb7a381f87e48e1
+title: Fix forgejo runner readiness race and entrypoint dotdir permissions
+priority: high
+status: completed
+branch: feat/homelab-e2e-verification
+tags:
+- services
+- forgejo
+- permissions
+relations: []
+depends_on: null
+supersedes: null
+created: 2026-11-07 18:18
+updated: 2026-11-07 18:22
+completed: 2026-11-07
+problem: |
+  forgejo-runner crashes with connection refused on startup if .runner exists, and fish shell history fails with permission denied on ~/.local
+solution: |
+  Execute Forgejo readiness health check unconditionally before daemon startup, and recursively chown user dotdirs in entrypoint.sh
+progress: |
+
+affected_files:
+- templates/profiles/server/config.toml
+- templates/modules/forgejo/module.toml
+- templates/common/entrypoint.sh
+risks: |
+
+acceptance_criteria: []

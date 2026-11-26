@@ -1,0 +1,34 @@
+hash: d4dbf725e5c07c7e
+title: Default Collapsed Documentation Submenus Across All 10 Web Designs
+priority: high
+status: in-progress
+branch: feat/homelab-e2e-verification
+tags:
+- web
+- docs
+- ui
+- submenus
+relations: []
+depends_on: null
+supersedes: null
+created: 2026-11-07 03:20
+updated: 2026-11-07 03:20
+completed: null
+problem: |
+  Documentation folders such as docs/readme-options were expanding on initial render in vertical sidebar themes, displaying all child documents at once and cluttering the navigation.
+solution: |
+  Ensure details.docs-folder starts collapsed (open = false) across all 10 designs in buildDocsNav and syncFolderOpenStatesForDesign, expanding only on user click or matching search.
+progress: |
+
+affected_files:
+- templates/sites/index.html
+- index.html
+risks: |
+
+acceptance_criteria:
+- text: All 10 designs start with docs-folder collapsed by default
+  done: false
+- text: Clicking a collapsed folder expands it and displays children
+  done: false
+- text: Searching for child documents auto-expands the matching folder
+  done: false

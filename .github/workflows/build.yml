@@ -1,0 +1,124 @@
+# ws CI — in-container test suite and amd64 binary smoke on pull requests.
+# Tag releases live in release.yml (GitHub-specific by design).
+# Everything runs through podman: the runner needs podman and nothing else
+# (no Go toolchain on the runner — the full test suite runs inside the image's
+# `test` target, and the binary is emitted from the Containerfile's `binary`
+# stage; GOARCH cross-compilation is handled in-container by zig cc).
+#
+# Local validation before this runs on GitHub (act 0.2.89 + podman socket;
+# -self-hosted runs steps directly on the host, so `podman` in a step hits
+# the real host podman — no nested containers):
+#
+#   export DOCKER_HOST=unix:///run/user/1000/podman/podman.sock
+#   # PR path — test + binary-amd64:
+#   act pull_request -P ubuntu-latest=-self-hosted
+
+# Run act from a CLEAN checkout of the branch (a fresh clone), not a
+# worktree: act copies its CWD into the workspace as-is, so an untracked
+# go.work (kept out of commits via .git/info/exclude) reaches the build
+# context and its local spod replace breaks the container build. A clean
+# checkout is exactly what GitHub's checkout step produces.
+#
+# Trigger policy — build ONCE, at the moment that matters:
+#   · PRs targeting main run test + binary-amd64 as merge-gating checks.
+#     Gate merges on these via branch protection on main. With protection
+#     on, every main commit is a checked PR merge — so there is NO rebuild
+#     on main pushes; that would duplicate the PR run.
+#   · v* tags never run this workflow: the tag push is handled end to end
+#     by release.yml, which builds the artifacts from the tagged commit
+#     and creates the release.
+#   · workflow_dispatch stays for manual re-runs of the test + binary jobs.
+# All jobs were validated locally under act first.
+
+name: Build
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: ["main"]
+
+# Iterate on a PR without stacking runs: a new push cancels the previous
+# run for the same PR (tag runs are never superseded).
+concurrency:
+  group: build-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # ── Full Go test suite (in-container) ────────────────────────────────────
+  test:
+    name: Test suite (in-container)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Run the full test suite in the container
+        # `--target test` runs `go test ./...` inside the image; a failing
+        # test fails the build. zig cc is the only C compiler — installed
+        # in the image, not on the runner.
+        run: podman build --target test .
+
+  # ── amd64 binary smoke ───────────────────────────────────────────────────
+  binary-amd64:
+    name: Binary (amd64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build the binary (spod pinned in go.mod)
+        # A plain build runs the last stage (`binary`, scratch), which
+        # emits /ws — the exact artifact the runtime image ships.
+        run: podman build --build-arg GOARCH=amd64 --output type=local,dest=dist/amd64 .
+
+      - name: Smoke the artifact
+        # The binary must boot AND be static: the runtime contract is "runs
+        # on any Linux with unprivileged user namespaces enabled"
+        # (Containerfile header) — a dynamic build would break it. `file`
+        # reports "statically linked" for a classic static binary and
+        # "static-pie linked" for a static PIE — accept either, then
+        # confirm with ldd (the stricter signal) before failing.
+        run: |
+          test -x dist/amd64/ws || { echo "::error::no binary at dist/amd64/ws"; exit 1; }
+          if [ "$(uname -m)" = "x86_64" ]; then
+            ./dist/amd64/ws version
+          fi
+          file dist/amd64/ws
+          if ! file dist/amd64/ws | grep -qE "statically linked|static-pie linked"; then
+            if ! ldd dist/amd64/ws 2>&1 | grep -q "not a dynamic executable"; then
+              echo "::error::amd64 artifact is not statically linked"
+              ldd dist/amd64/ws || true
+              exit 1
+            fi
+          fi
+
+
+  # ── darwin build + vet + test ───────────────────────────────────────────
+  # macOS is a verified platform for the runtime-module path (podman
+  # machine, apple-container): the suite must compile and pass with CGO
+  # disabled — the same configuration the release artifacts ship. The
+  # darwin golden argv file seeds itself on the first run and locks
+  # afterwards (WS_GOLDEN_UPDATE is only honored when the file is absent).
+  darwin:
+    name: Test suite (darwin)
+    runs-on: macos-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Build, vet, and test (CGO_ENABLED=0)
+        run: |
+          CGO_ENABLED=0 go build ./...
+          CGO_ENABLED=0 go vet ./...
+          CGO_ENABLED=0 go test ./...

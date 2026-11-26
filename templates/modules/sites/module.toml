@@ -1,0 +1,21 @@
+name = "sites"
+description = "Zero-touch dynamic project website (.ws/site/index.html) & static docs server"
+packages = ["python"]
+default_port = "8084"
+default_exposure = "localhost"
+data_paths = ["/workspace"]
+
+[params]
+port = "8084"
+root = "/workspace"
+exposure = "localhost"
+
+[services.sites]
+description = "Project website & static documentation server"
+port = "{{port}}"
+exposure = "{{exposure}}"
+health_url = "http://{{bind_addr}}:{{port}}/"
+command = ["sh", "-c", "DIR={{root}}; if [ -d {{root}}/.ws/site ]; then DIR={{root}}/.ws/site; fi; exec python3 -m http.server {{port}} --bind {{bind_addr}} --directory \"$DIR\""]
+
+[remote]
+port = "8084"

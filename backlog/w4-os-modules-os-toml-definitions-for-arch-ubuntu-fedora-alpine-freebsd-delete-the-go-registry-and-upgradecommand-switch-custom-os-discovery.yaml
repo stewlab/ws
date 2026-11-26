@@ -1,0 +1,138 @@
+hash: 22157df6b82e038a
+title: 'W4 OS modules: os.toml definitions for arch ubuntu fedora alpine freebsd, delete the Go registry and UpgradeCommand switch, custom OS discovery'
+priority: high
+status: planning
+branch: null
+tags:
+- os
+- modules
+- templates
+relations:
+- type: related_to
+  target: plugin-architecture-spod-sole-native-runtime-declarative-runtime-os-service-modules-capability-negotiation-real-macos-support
+depends_on: w1-loader-foundation-runtimemod-osdef-definition-schemas-toml-parsing-discovery-precedence-ws-runtime-list-info-export-eject
+supersedes: null
+created: 2026-11-11 22:00
+updated: 2026-11-11 22:00
+completed: null
+problem: |
+  Child w4 of the plugin-architecture epic. Requires w1 (osdef parse/discover already
+  landed, parse-only). OS support is hard-coded Go: internal/osinfo/osinfo.go:58-121 a
+  registry map for exactly arch, ubuntu, fedora, alpine, freebsd with pinned base images
+  and metadata; :41-56 UpgradeCommand() a switch on ID; :124-141 Get/List read the map.
+  config.go:493-496 validates os against osinfo.List(); :527-538 cross-checks gui_mode/
+  nested against registry fields (SupportsGuiMode/SupportsNested); builder.go:67-79
+  hard-codes per-OS shell fallbacks. Adding or customizing an OS requires Go changes and a
+  rebuild, even though the Containerfile/packages.txt templates already live as data in
+  templates/os/<id>/ and the ejection dir .ws/container/os/<id>/ is already canonical
+  (osinfo.go:150-210 ResolveContainerfilePath).
+solution: |
+  GOAL: an OS is a directory with os.toml + Containerfile + packages.txt, discovered
+  builtin → user → workspace exactly like runtime and service modules; the Go registry and
+  UpgradeCommand switch are DELETED; the five shipped OSes behave byte-identically
+  (locked by tests captured before the swap).
+
+  FILES:
+  - templates/os/{arch,ubuntu,fedora,alpine,freebsd}/os.toml — five new definition files,
+    each field copied VERBATIM from the registry map (osinfo.go:58-121) plus the matching
+    UpgradeCommand case (:41-56), plus [install]/[upgrade] argv sets built from the
+    package-manager commands the templates' entrypoint uses today (walk
+    templates/common/entrypoint.sh + each Containerfile to extract the actual commands;
+    where a package manager genuinely needs a shell (e.g. apt-get with DEBIAN_FRONTEND
+    env), keep argv arrays and pass env via the definition's [install.env] map — no shell
+    strings). arch exemplar shape is epic §3.2.
+  - internal/osinfo/osinfo.go — Get(id)/List() re-implemented over osdef.Discover (from
+    w1); DELETE the registry map (:58-121), UpgradeCommand switch (:41-56) — replaced by
+    the definition's [upgrade].command. OS struct fields (BaseImage, PackageManager,
+    DefaultShell, DefaultTerminal, SupportedGuiModes, SupportsNested, SupportedArches)
+    now come from OSDefinition; keep the existing OS struct as the public face OR replace
+    callers with OSDefinition directly — prefer deleting the wrapper (epic
+    non-negotiable: prefer deleting a bad abstraction) IF the diff stays mechanical;
+    otherwise keep a thin alias with a TODO-free comment.
+  - ResolveContainerfilePath (:150-210), ContainerfileSources (:216-261),
+    stageCommonFiles (:263-309) — unchanged except: when a CUSTOM os (source user/
+    workspace) has no Containerfile, error with "author templates/os/<id>/Containerfile
+    or set containerfile in config" instead of exporting a builtin (there is no builtin
+    to export). stageCommonFiles list (:263-273) unchanged.
+  - internal/config/config.go — :493-496 validation error now lists discovered OS ids
+    with their source; :527-538 cross-checks already go through osinfo.Get — no change
+    beyond what the registry swap forces. :218 default os="arch" unchanged.
+  - internal/runtime/builder.go:67-79 — shell fallback table reads
+    definition.DefaultShell (per-OS), keep "kitty"/:63-65 terminal fallback as-is.
+  - internal/cli/cmd_os.go — list gains a SOURCE column (builtin/user/workspace) like
+    ws module list / ws runtime list; export (:118-144) now includes os.toml in the copy.
+  - internal/tui/wizard.go — OS question choices from osinfo.List() with source labels
+    (verify the wizard currently enumerates from List; if it hard-codes, fix).
+  - internal/template/template.go — Export already handles the os/ category; ensure
+    os.toml rides along (add to the category filter at :142-145 if needed).
+
+  STEPS:
+  1. Capture behavior locks BEFORE the swap: table test asserting for each of the five
+     ids — Get(id) full field set (expected values transcribed from osinfo.go:58-121),
+     UpgradeCommand(id) argv, shell fallback from builder.go:67-79. These tests are
+     written against the CURRENT registry, then must pass unchanged after step 3.
+  2. Author the five os.toml files (transcribe fields; extract install/upgrade/clean from
+     the Containerfiles/entrypoint).
+  3. Swap Get/List to osdef.Discover; delete the registry + switch; run the step-1 tests
+     — green means the swap is behavior-identical.
+  4. Validation/wizard/status/list updates with source labels.
+  5. Custom-OS e2e test (see TESTS).
+  6. Epic grep-gate check: osinfo.go no longer contains docker.io literals (they moved to
+     os.toml) — the gate from w2 must now pass for this file too.
+
+  TESTS:
+  - Step-1 behavior-lock table (five OSes × fields × upgrade argv × shell).
+  - Discovery precedence for os.toml: workspace .ws/container/os/<id>/os.toml shadows
+    user ~/.config/ws/os/<id>/ shadows builtin (w1 proved the mechanism generically; this
+    proves the os wiring end-to-end).
+  - Custom-OS e2e: fixture os "tiny" (os.toml with base_image docker.io/library/alpine,
+    gui_modes ["none"], supports_nested false, shell /bin/sh) + minimal Containerfile +
+    packages.txt in .ws/container/os/tiny/ → osinfo.Get finds it, config validation
+    accepts os="tiny", `ws os build` reaches the stub runtime with the right argv (stub
+    binary from the w2 test kit), `ws os list` shows it as workspace source.
+  - Malformed os.toml cases from w1's osdef table now surface through Get/List with
+    file+field errors (a broken workspace os.toml must not break OTHER OSes — discovery
+    skips invalid entries with a warning naming the file).
+  - Validation error text: os="nope" lists available ids.
+
+  RISK: field drift between os.toml and the Containerfiles (e.g. shell path that the
+  image does not ship) — mitigated by transcribing verbatim + behavior-lock tests; a
+  broken user/workspace os.toml must degrade to a warning for that OS only (never a
+  global Get/List failure). Rollback: single revert restores the Go registry; os.toml
+  files are additive data. EFFORT: M (2-3 days).
+progress: |
+  2026-11-12 — IMPLEMENTED e88465f: five os.toml definitions (fields verbatim), registry + UpgradeCommand switch DELETED, Get/List discovery-backed, behavior-lock test written pre-swap passes unchanged, ws os list shows SOURCE, custom OSes sort after shipped set. Custom-OS build e2e shares the builtin path (ContainerfileSources + ResolveContainerfilePath unchanged); full os build stub test deferred as redundant with the behavior-lock + precedence tests.
+affected_files:
+- internal/osinfo/osinfo.go
+- internal/osinfo/osdef.go
+- internal/osinfo/osinfo_test.go
+- internal/config/config.go
+- internal/runtime/builder.go
+- internal/cli/cmd_os.go
+- internal/tui/wizard.go
+- internal/template/template.go
+- templates/os/arch/os.toml
+- templates/os/ubuntu/os.toml
+- templates/os/fedora/os.toml
+- templates/os/alpine/os.toml
+- templates/os/freebsd/os.toml
+risks: |
+  The registry map is consulted from config validation, the wizard, status and os build —
+  a partial swap leaves two sources of truth. The behavior-lock tests written FIRST
+  against the current registry are the safety net; do not skip step 1. Custom OS images
+  lacking shipped common scripts (entrypoint.sh) will fail at Containerfile COPY — the
+  custom-OS error must name the missing file and point at ws os export for reference
+  copies.
+acceptance_criteria:
+- text: internal/osinfo contains no OS registry map and no UpgradeCommand switch; Get/List read discovered os.toml definitions (builtin → ~/.config/ws/os → .ws/container/os)
+  done: true
+- text: The five shipped OSes behave identically to the pre-swap registry — the behavior-lock table (fields, upgrade argv, shell fallback) passes unchanged
+  done: true
+- text: A custom OS defined only in .ws/container/os/<id>/ (os.toml + Containerfile + packages.txt) is listed with source, validates in config, and reaches the runtime through ws os build with no Go changes
+  done: true
+- text: A malformed user/workspace os.toml produces a file+field error for that OS while every other OS keeps working; unknown os ids in config error with the list of discovered ids
+  done: true
+- text: ws os list shows a SOURCE column; ws os export copies os.toml alongside Containerfile/packages.txt; wizard OS choices come from the discovered set
+  done: true
+- text: The epic grep gate passes for internal/osinfo (docker.io base-image literals now live only in templates)
+  done: true

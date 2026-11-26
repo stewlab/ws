@@ -1,0 +1,27 @@
+hash: 8f5ec7b7f86f1f92
+title: 'Beta hardening: backup restore resolution, traversal guards, HTTP timeouts, expose gate, engine reachability'
+priority: immediate
+status: completed
+branch: null
+tags:
+- ws
+- security
+- backup
+- hardening
+- release
+relations: []
+depends_on: null
+supersedes: null
+created: 2026-11-17 21:53
+updated: 2026-11-17 21:53
+completed: 2026-11-17
+problem: |
+  Integration campaign (133 scenarios, 2026-11-14/15) blockers and security findings: verify --restore false-PASSED on a bare repo (no ::archive appended, errors discarded); volume restore followed unsafe archive targets and symlink linknames escaping the volume; web listeners had no read/idle timeouts; ws expose silently enabled undeclared modules; a stopped podman machine (post-reboot) was misread as "image missing" and died with a raw dial tcp error mid-build.
+solution: |
+  verify --restore resolves the newest archive (or --archive) and fails loudly; safeArchiveTarget (filepath.IsLocal) + safeSymlinkTarget guards applied to extractTarGz and RestoreOS; both web listeners wrapped in http.Server{ReadHeaderTimeout:10s, IdleTimeout:120s}; expose refuses undeclared modules; new [connection] reachability=machine|daemon policy (data-driven, no engine-name literals — the runtimemod gate forbids them) auto-starts a stopped machine / names the daemon fix. Borg create options-before-positionals fixed + capture() helper.
+progress: |
+
+affected_files: []
+risks: |
+
+acceptance_criteria: []

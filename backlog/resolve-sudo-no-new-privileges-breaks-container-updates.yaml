@@ -1,0 +1,30 @@
+hash: b7e02c94d1a65837
+title: Resolve sudo broken by no-new-privileges default — updates silently fail
+priority: immediate
+status: completed
+branch: fix/sudo-no-new-privileges-defaults
+tags:
+- ws,security,sudo,update,blocker,integration-campaign
+relations: []
+depends_on: null
+supersedes: null
+created: 2026-11-14 18:20
+updated: 2026-11-17 15:55
+problem: |-
+  Integration campaign (tracks A/B): containers created with nested_container_mode
+  'off' (the default, incl. the native template) get --security-opt
+  no-new-privileges → setuid sudo cannot elevate → the provisioned passwordless
+  sudoers file is unusable: update-on-create (`ws run -u`) and every in-container
+  `sudo pacman/apt` fail; `ws run -u` prints a warning and EXITS 0 — silent
+  failure. Nested-mode containers (e.g. ws-neo-dev) drop the flag and set
+  seccomp=unconfined, which is why the primary workspace works.
+  Verified: SecurityOpt diff between ws-neo-dev and ws-itest-a-1.
+solution: |-
+  Pick one (design decision needed):
+  a) stop setting no-new-privileges when sandbox is 'standard' and the profile
+     provisions sudo (keep it for sandbox 'strict');
+  b) keep NNP but run update/install commands as container root (-u 0) instead
+     of via sudo;
+  c) document NNP + make `ws run -u` FAIL loudly (non-zero) instead of
+     warning-and-exiting-0 so the failure is never silent.
+  Recommend a + c together.

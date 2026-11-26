@@ -1,0 +1,26 @@
+hash: bdd7568f1e44a8fe
+title: 'Licensing: open-source-only image policy — proprietary CLIs removed, opencode (MIT) approved'
+priority: high
+status: completed
+branch: null
+tags:
+- ws
+- licensing
+- mit
+- release
+relations: []
+depends_on: null
+supersedes: null
+created: 2026-11-17 21:53
+updated: 2026-11-17 21:53
+completed: 2026-11-17
+problem: |
+  ws is MIT but its recipes baked closed-source agent CLIs (z-code and friends in the aur list and PATH) — cannot ship MIT code with proprietary payloads.
+solution: |
+  Policy line added to docs/os-images.md ("open-source packages only; open-source agent harnesses such as opencode (MIT) are fine"); proprietary entries purged from aur-packages.txt and recipe PATH bakes; workspace recipe carries licensing notes; opencode ships as the agent harness.
+progress: |
+
+affected_files: []
+risks: |
+
+acceptance_criteria: []

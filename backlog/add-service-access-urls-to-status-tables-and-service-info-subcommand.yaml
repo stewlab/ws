@@ -1,0 +1,28 @@
+hash: 0f618a5ecf767424
+title: Add service access URLs to status tables and service info subcommand
+priority: high
+status: completed
+branch: feat/homelab-e2e-verification
+tags:
+- cli
+- services
+- info
+- ux
+relations: []
+depends_on: null
+supersedes: null
+created: 2026-11-07 21:58
+updated: 2026-11-07 22:05
+completed: 2026-11-07 22:05
+problem: |
+  ws service list only shows raw ports instead of full clickable URLs, and there is no ws service info subcommand
+solution: |
+  Add AccessURL calculation to ResolvedService, include ACCESS URL column in status tables, and implement ws service info with JSON support
+progress: |
+
+affected_files:
+- internal/services/services.go
+- internal/cli/cmd_service.go
+risks: |
+
+acceptance_criteria: []

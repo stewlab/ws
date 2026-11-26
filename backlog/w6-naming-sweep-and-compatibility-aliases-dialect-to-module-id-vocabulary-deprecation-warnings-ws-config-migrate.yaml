@@ -1,0 +1,128 @@
+hash: f5ba2c2333516c10
+title: 'W6 naming sweep and compatibility aliases: dialect to module-id vocabulary, deprecation warnings, ws config migrate'
+priority: medium
+status: planning
+branch: null
+tags:
+- config
+- rename
+- compat
+relations:
+- type: related_to
+  target: plugin-architecture-spod-sole-native-runtime-declarative-runtime-os-service-modules-capability-negotiation-real-macos-support
+- type: depends_on
+  target: w4-os-modules-os-toml-definitions-for-arch-ubuntu-fedora-alpine-freebsd-delete-the-go-registry-and-upgradecommand-switch-custom-os-discovery
+- type: depends_on
+  target: w5-service-module-genericisation-generic-remotes-model-remote-env-interpolation-per-package-manager-package-lists-helper-image-default
+depends_on: w2-runtime-modules-extract-podman-docker-nerdctl-apple-container-templates-golden-argv-parity-capability-negotiation-replaces-dialect-branches-honor-configured-runtime-everywhere
+supersedes: null
+created: 2026-11-11 22:00
+updated: 2026-11-11 22:00
+completed: null
+problem: |
+  Child w6 of the plugin-architecture epic. Requires w2 (runtime vocabulary is module-id
+  based), w4 (os vocabulary is data-driven) and w5 (remotes are generic). The vocabulary
+  still says "dialect" in types, comments and UI copy (detector.go:23, runstate.go:111-115
+  RuntimeDialect field, config.go:509 literal "custom", detector.go:154-173 dialect:path
+  syntax); deprecated keys (distro, podman_mode — folded silently at config.go:627-642;
+  the five remotes port keys from w5) load without a persistent, deduplicated warning;
+  and there is no command to rewrite a pre-epic config to its canonical form. The owner
+  asked for an explicit rename ("we should rename") — the rename TABLE lives in the epic
+  §4; this card executes the mechanical part and defers product calls to epic §11.
+solution: |
+  GOAL: one vocabulary everywhere (module ids / Native spod), every deprecated key warns
+  exactly once per key per workspace, and `ws config migrate` safely rewrites configs to
+  canonical form. NO user-visible value changes meaning: runtime="podman" keeps working
+  forever (it IS the module id).
+
+  WORKSTREAMS:
+
+  1. INTERNAL VOCABULARY SWEEP (mechanical, w2/w4/w5 deliver the substance):
+     - detector.go:23 RuntimeName "dialect" comment → module-id terminology; any
+       remaining "dialect" identifiers in internal/runtime renamed to module/module-id
+       (w2 already replaced the switches; this pass catches stragglers in comments,
+       error strings, test helpers — grep -rn dialect internal | must return only
+       historical runstate references below).
+     - runstate.go:111-115: the ContainerFingerprint field may keep the JSON key
+       "runtime_dialect" (run-state.json is local, not a config contract) — rename the
+       Go field to RuntimeModuleID and keep the json tag stable; a stale fingerprint
+       mismatch just triggers the existing recreate gate, which is the desired
+       migration behavior. Document this in the migration guide.
+     - config.go:509 literal "custom": keep accepting, warn once ("runtime 'custom' is
+       deprecated — set runtime to a module id from `ws runtime list`, or a binary path").
+     - detector.go:154-173 dialect:path strings: keep parsing, warn once with the exact
+       replacement (`runtime = "<id>"` + `runtime_bin = "<path>"`).
+     - status/wizard/TUI copy: "Runtime: <id> (module, <bin>)" — cmd_status.go:141,200;
+       JSON keys runtime/runtime_bin (:90-91) unchanged.
+
+  2. ONE-TIME DEPRECATION WARNINGS (internal/config/):
+     - Extend foldDeprecated (:627-642) and the w5 legacy remotes fold to record which
+       keys warned, persisted in .ws/run-state.json (runstate.go:16-28 — add a
+       `deprecation_warnings` string set). Warn exactly once per key per workspace;
+       `ws config migrate` clears the set. Warning format: `[ws] config key '<key>' is
+       deprecated — use '<replacement>' (ws config migrate rewrites this file)`.
+     - Cover: distro→os, podman_mode→nested_container_mode, runtime="custom",
+       dialect:path runtime values, the five remotes port keys (w5), and any escape-hatch
+       value that has a canonical form.
+
+  3. WS CONFIG MIGRATE (new internal/cli/cmd_migrate.go):
+     - `ws config migrate` — loads the workspace config (same search path as
+       config.Load), prints a unified diff of intended changes, and by default DOES NOT
+       write (--dry-run is the default state; writing requires --write, matching the
+       repo's consent-gate conventions from CONTRIBUTING/RELEASING: non-interactive
+       safety, default No).
+     - Rewrites: distro→os, podman_mode→nested_container_mode, runtime="custom"→
+       resolved module id (from the current resolution) or left as a path if a path was
+       meant, dialect:path→runtime+runtime_bin, legacy remotes ports→[remotes.<n>.
+       services] map, plus version comment header bump guidance. Output file written
+       atomically (reuse the Save path config.go:432-485) with a .bak copy next to it.
+     - After --write: config validates clean, warnings set cleared, and a follow-up
+       `ws config migrate` reports "nothing to migrate".
+
+  4. RENAME-TABLE RESOLUTION (from epic §4 — items needing no owner decision):
+     - Execute all rows marked alias/migration. Rows pointing at epic open questions
+       (share_runtime, [defaults], project rename, doctor alias) are NOT executed here —
+       they render as docs-only notes until the owner answers (epic §11).
+
+  TESTS:
+   - Migrate table test: for each legacy fixture config → expected canonical TOML
+     (golden files) + validation clean + second run no-op + warnings cleared.
+   - --write refuses without flag in non-TTY (pattern from cmd_rm/clean consent tests —
+     see cmd_rm_test.go).
+   - Warning dedupe: load twice → one warning; after migrate → zero warnings.
+   - Status/wizard copy snapshot tests where they exist (or add minimal string asserts).
+
+  RISK: rewriting user configs is destructive-adjacent — --write only with backup +
+  atomic write + dry-run default; a broken migration must leave the original untouched
+  (test: corrupt output path → original intact). EFFORT: S-M (1-2 days).
+progress: |
+  2026-11-12 — IMPLEMENTED 3c1c81f: Config collects deprecation notes at load; WarnDeprecationsOnce persists per-workspace (.ws/deprecation-warnings.json); ws config migrate dry-run diff default, --write with .bak, canonical bytes via cfg.Save itself (a direct toml.Marshal disagreed with Save normalization — recorded), <id>:<path>/custom rewritten to canonical ids, second run no-op, missing config polite no-op. ContainerFingerprint untouched (byte-stable).
+affected_files:
+- internal/cli/cmd_migrate.go
+- internal/cli/cmd_migrate_test.go
+- internal/config/config.go
+- internal/config/runstate.go
+- internal/runtime/detector.go
+- internal/cli/cmd_status.go
+- internal/tui/wizard.go
+- internal/tui/runtime_view.go
+- docs/migration.md
+- README.md
+risks: |
+  A rename that silently breaks an existing config is a release regression — every changed
+  key keeps its alias with a warning, forever (aliases are only removed in a major
+  version with release-note notice). run-state fingerprint stability: renaming the Go
+  field must not change the fingerprint VALUE (JSON key stable) or every workspace
+  prompts for recreate on upgrade — the fingerprint test must assert value equality
+  across the rename.
+acceptance_criteria:
+- text: 'grep -rn "dialect" --include="*.go" internal cmd returns only the stable run-state JSON key, zero dialect-named identifiers/comments elsewhere'
+  done: true
+- text: Every deprecated key warns exactly once per workspace (persisted in run-state) with the replacement named; loading a pre-epic config never silently changes behavior
+  done: true
+- text: ws config migrate shows a diff by default, writes only with --write (non-TTY refusal follows the repo consent pattern), leaves a .bak, produces a config that validates clean, and is a no-op on the second run
+  done: true
+- text: A pre-epic config containing distro, podman_mode, runtime="custom", a dialect:path runtime and legacy remotes ports migrates to the canonical form covered by golden fixture tests
+  done: true
+- text: ContainerFingerprint values are byte-stable across the vocabulary rename (no spurious recreate prompts on upgrade)
+  done: true

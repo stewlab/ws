@@ -1,0 +1,24 @@
+# backup-tools — dedicated backup sidecar image.
+#
+# Backups run here instead of the workspace container, so borg/borgmatic/
+# rclone are always present regardless of the workspace image's package
+# list, and the dev container need not even be running. Alpine is
+# multi-arch: this image is native on arm64 and x86_64 alike.
+#
+# Tuning lives in os.toml next to this file; the base image and arches are
+# read from there when the image is built.
+ARG BASE_IMAGE=docker.io/library/alpine:3.22
+FROM ${BASE_IMAGE}
+
+COPY packages.txt /tmp/backup-tools/
+
+RUN set -eux; \
+    apk update; \
+    grep -vE '^[[:space:]]*(#|$)' /tmp/backup-tools/packages.txt > /tmp/pkglist; \
+    apk add --no-cache $(cat /tmp/pkglist); \
+    rm -rf /tmp/backup-tools /tmp/pkglist
+
+# Borg keeps its cache, config, and any non-repo key material under $HOME;
+# ws points HOME at a persistent, user-owned directory on the mounted
+# workspace (see borgDispatcher.run), so nothing needs to live here.
+ENV WS_BACKUP_TOOLS_SIDECAR=1

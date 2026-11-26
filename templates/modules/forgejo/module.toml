@@ -1,0 +1,34 @@
+name = "forgejo"
+description = "Forgejo Git server, Actions CI/CD, and OCI Registry"
+packages = ["forgejo", "forgejo-runner", "git", "git-lfs"]
+default_port = "3084"
+default_exposure = "localhost"
+data_paths = ["~/.forgejo", ".ws/backups"]
+
+[params]
+port = "3084"
+data_dir = "$HOME/.forgejo"
+exposure = "localhost"
+
+[services.forgejo]
+description = "Forgejo Git server, Actions CI & OCI Registry"
+port = "{{port}}"
+exposure = "{{exposure}}"
+health_url = "http://{{bind_addr}}:{{port}}/api/healthz"
+data_paths = ["~/.forgejo"]
+command = ["sh", "-c", "mkdir -p {{data_dir}}/custom/conf && if [ ! -f {{data_dir}}/custom/conf/app.ini ]; then printf '[security]\nINSTALL_LOCK = true\n\n[database]\nDB_TYPE = sqlite3\nPATH = %s/.forgejo/data/forgejo.db\n\n[server]\nHTTP_ADDR = {{bind_addr}}\nHTTP_PORT = {{port}}\nROOT_URL = http://{{bind_addr}}:{{port}}/\n\n[actions]\nENABLED = true\nDEFAULT_ACTIONS_URL = github\n\n[packages]\nENABLED = true\n' \"$HOME\" > {{data_dir}}/custom/conf/app.ini; elif ! grep -q '\\[actions\\]' {{data_dir}}/custom/conf/app.ini; then printf '\n[actions]\nENABLED = true\nDEFAULT_ACTIONS_URL = github\n\n[packages]\nENABLED = true\n' >> {{data_dir}}/custom/conf/app.ini; fi; if ! grep -q '\\[repository\\]' {{data_dir}}/custom/conf/app.ini; then printf '\n[repository]\nENABLE_PUSH_CREATE_USER = true\nENABLE_PUSH_CREATE_ORG = true\n' >> {{data_dir}}/custom/conf/app.ini; fi; if grep -q '^HTTP_ADDR' {{data_dir}}/custom/conf/app.ini 2>/dev/null; then sed -i 's/^HTTP_ADDR.*/HTTP_ADDR = {{bind_addr}}/' {{data_dir}}/custom/conf/app.ini; else sed -i '/^\\[server\\]/a HTTP_ADDR = {{bind_addr}}' {{data_dir}}/custom/conf/app.ini; fi; if grep -q '^HTTP_PORT' {{data_dir}}/custom/conf/app.ini 2>/dev/null; then sed -i 's/^HTTP_PORT.*/HTTP_PORT = {{port}}/' {{data_dir}}/custom/conf/app.ini; fi; exec forgejo web --work-path {{data_dir}} --config {{data_dir}}/custom/conf/app.ini --port {{port}}"]
+
+[services.forgejo-runner]
+description = "Forgejo Actions CI runner daemon"
+depends_on = ["forgejo"]
+command = ["sh", "-c", "cd $HOME && while true; do until curl -s http://{{bind_addr}}:{{port}}/api/v1/version >/dev/null 2>&1; do sleep 1; done; if [ ! -f .runner ]; then TOKEN=$(forgejo actions generate-runner-token --work-path {{data_dir}} --config {{data_dir}}/custom/conf/app.ini 2>/dev/null | tr -d '\\r\\n'); if [ -n \"$TOKEN\" ]; then forgejo-runner register --no-interactive --instance http://{{bind_addr}}:{{port}} --token \"$TOKEN\" --name \"ws-runner\" --labels \"self-hosted:host,arch:host,linux:host\" || true; fi; fi; if [ -f .runner ]; then forgejo-runner daemon || rm -f .runner; fi; sleep 2; done"]
+
+[tasks.backup-forgejo]
+description = "Create atomic dump of Forgejo repos, database, and config into .ws/backups"
+target = "container"
+command = "sh -c 'mkdir -p /workspace/.ws/backups && forgejo dump --work-path $HOME/.forgejo --config $HOME/.forgejo/custom/conf/app.ini --tempdir /tmp --file /workspace/.ws/backups/forgejo-dump-$(date +%Y%m%d-%H%M%S).tar.gz --type tar.gz'"
+
+[remote]
+port = "3084"
+[remote.env]
+WS_REMOTE_GIT = "http://{{host}}:{{port}}"

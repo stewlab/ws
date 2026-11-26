@@ -1,0 +1,17 @@
+name = "web"
+description = "Built-in ws Web UI Dashboard with TUI parity"
+packages = []
+default_port = "8484"
+default_exposure = "localhost"
+data_paths = []
+
+[params]
+port = "8484"
+exposure = "localhost"
+
+[services.web]
+description = "ws Web UI Dashboard"
+port = "{{port}}"
+exposure = "{{exposure}}"
+health_url = "http://{{bind_addr}}:{{port}}/api/v1/status"
+command = ["ws", "web", "--port", "{{port}}", "--exposure", "{{exposure}}"]

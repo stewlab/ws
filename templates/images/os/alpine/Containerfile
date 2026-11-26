@@ -1,0 +1,29 @@
+# ws dev environment — Alpine Linux 3.20
+FROM docker.io/library/alpine:3.20
+
+COPY packages.txt /tmp/ws-container/
+
+RUN set -eux; \
+    apk update; \
+    grep -vE '^[[:space:]]*(#|$)' /tmp/ws-container/packages.txt > /tmp/pkglist; \
+    apk add --no-cache $(cat /tmp/pkglist); \
+    rm -rf /tmp/ws-container /tmp/pkglist
+
+# Common login PATH setup
+RUN printf 'export PATH="$HOME/.local/bin:$PATH"\n' > /etc/profile.d/ws-local-bin.sh && \
+    mkdir -p /etc/fish/conf.d && \
+    printf 'fish_add_path -g -p $HOME/.local/bin\n' > /etc/fish/conf.d/ws-local-bin.fish
+
+# Common scripts
+COPY entrypoint.sh /usr/local/bin/ws-entrypoint
+COPY ws-cage.sh /usr/local/bin/ws-cage
+COPY ws-sway.sh /usr/local/bin/ws-sway
+COPY ws-sway.conf /usr/local/share/ws-sway/config
+COPY ws-labwc.sh /usr/local/bin/ws-labwc
+COPY ws-labwc.conf ws-labwc-waybar.jsonc ws-labwc-waybar.css /usr/local/share/ws-labwc/
+COPY ws-clipboard.sh /usr/local/bin/ws-clipboard
+RUN chmod +x /usr/local/bin/ws-entrypoint /usr/local/bin/ws-cage /usr/local/bin/ws-sway /usr/local/bin/ws-labwc /usr/local/bin/ws-clipboard
+
+ENV WS_IN_CONTAINER=1
+WORKDIR /workspace
+CMD ["/usr/local/bin/ws-entrypoint", "sh"]

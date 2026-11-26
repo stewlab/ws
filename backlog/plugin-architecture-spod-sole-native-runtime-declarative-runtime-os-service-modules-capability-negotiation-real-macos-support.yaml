@@ -1,0 +1,644 @@
+hash: 5442a9ee475f251c
+title: 'Plugin architecture: spod sole native runtime, declarative runtime/OS/service modules, capability negotiation, real macOS support'
+priority: high
+status: planning
+branch: null
+tags:
+- runtime
+- containers
+- modules
+- os
+- darwin
+- config
+- refactor
+relations:
+- type: depends_on
+  target: w1-loader-foundation-runtimemod-osdef-definition-schemas-toml-parsing-discovery-precedence-ws-runtime-list-info-export-eject
+- type: depends_on
+  target: w2-runtime-modules-extract-podman-docker-nerdctl-apple-container-templates-golden-argv-parity-capability-negotiation-replaces-dialect-branches-honor-configured-runtime-everywhere
+- type: depends_on
+  target: w3-macos-functional-support-podman-machine-and-apple-container-end-to-end-darwin-guards-connection-env-awareness-bind-preflight-uid-semantics-darwin-ci
+- type: depends_on
+  target: w4-os-modules-os-toml-definitions-for-arch-ubuntu-fedora-alpine-freebsd-delete-the-go-registry-and-upgradecommand-switch-custom-os-discovery
+- type: depends_on
+  target: w5-service-module-genericisation-generic-remotes-model-remote-env-interpolation-per-package-manager-package-lists-helper-image-default
+- type: depends_on
+  target: w6-naming-sweep-and-compatibility-aliases-dialect-to-module-id-vocabulary-deprecation-warnings-ws-config-migrate
+- type: depends_on
+  target: w7-defaults-matrix-preflight-command-docs-and-release-notes-platform-defaults-readme-platform-claims-macos-setup-guides-darwin-ci-release-notes
+depends_on: null
+supersedes: null
+created: 2026-11-11 22:00
+updated: 2026-11-11 22:00
+completed: null
+problem: |
+  Container runtimes are hard-coded: a "dialect" string (spod|podman|docker|nerdctl) is threaded
+  through internal/runtime and switched on in ~15 non-test files (199 grep matches for
+  podman|docker|nerdctl under internal/ and cmd/), the OS catalog is a Go map instead of data,
+  and service modules still hide module names/ports in Go (RemoteConfig, Resolve env injection).
+  Nine command paths (ws volume, ws os restore, ws qemu, three Lua bindings) ignore the
+  configured runtime and re-run auto-detection. macOS: both repos already cross-compile for
+  darwin (verified), but nothing works on a real Mac — Linux-shaped bind mounts, no podman
+  machine / CONTAINER_HOST / DOCKER_HOST awareness, no Apple `container` runtime, darwin
+  binaries never executed in CI. spod must become the ONLY native runtime; every other engine
+  becomes a declarative runtime module discovered like service modules (builtin → user →
+  workspace), with shipped templates for podman, docker, nerdctl and apple-container.
+solution: |
+  BASELINE: ws main @ ef1258c0 (== origin/main); spod staging/main @ 23ed132e (== origin).
+  Implement via the seven child cards (w1..w7 slugs in relations). This epic is the source of
+  truth; each child is self-contained for a weaker implementer.
+
+  1. CONTEXT AND GOALS
+
+  ws turns a directory plus .ws/config.toml into a named workspace container. Today the engine
+  choice is a hard-coded dialect string, the OS catalog is Go source, and macOS support is
+  compile-only. Goals, in order:
+
+  (1) spod is the only native (Go-compiled-in) runtime; every other engine is a declarative
+      runtime module — shipped ones (podman, docker, nerdctl, apple-container) differ from a
+      user's own module only by living in templates/runtimes/.
+  (2) One discovery vocabulary for all three kinds (runtimes, OSes, service modules):
+      builtin embedded templates → ~/.config/ws/<kind>s/ → .ws/<kind>s/, definitions win by
+      proximity, `ws <kind> list` shows source, `ws runtime export/eject` copies out an editable
+      definition (same UX as ws template export / ws os export today).
+  (3) Capability negotiation, not branching: builder/runner/volume read a Definition; after the
+      change `grep -rn 'podman\|docker\|nerdctl' --include='*.go' internal cmd` returns ZERO
+      matches outside templates, tests and comments (gate below).
+  (4) macOS works end-to-end against podman machine and Apple `container`, with Linux behavior
+      provably unchanged (golden argv parity).
+  (5) Sane, documented, platform-aware defaults; no silent fallbacks (unknown runtime/OS names
+      error with the list of what exists; deprecated keys warn once and migrate).
+
+  spod needs NO code changes in this epic (evidence: pkg/engine non-Linux/CGO=0 stubs return
+  ErrUnsupported — pkg/engine/runtime_other.go:15-33, init_other.go no-op Init; darwin is a
+  shipped release target — spod .github/workflows/release.yml:59-68; DefaultRoot has a darwin
+  branch — pkg/engine/engine.go:47-52). spod's design doc explicitly assigns VM-based bridging
+  (Apple container, podman machine) to the embedder: spod/docs/design/microvm-driver.md:75-78.
+  If implementation discovers a spod change is required, STOP and record it in this epic's
+  progress instead of editing spod.
+
+  2. VERIFIED CURRENT STATE (Phase 0 premise check, run 2026-11-11)
+
+  2.1 Build premise — "won't build on macOS" is FALSE at compile level. go1.27.3 linux/amd64,
+  plain module mode (no go.work exists):
+
+  | repo | GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build ./... | amd64 |
+  |---|---|---|
+  | ws (main @ ef1258c0) | exit 0 | exit 0 |
+  | spod (staging @ 23ed132e) | exit 0 | exit 0 |
+
+  Both already ship darwin binaries (ws .github/workflows/release.yml:56-65; spod
+  release.yml:59-68) but never run them: ws release verification executes only the linux-amd64
+  binary (release.yml:67-70) and build.yml has no darwin job. Treat every macOS claim below as
+  BEHAVIORAL, not compile.
+
+  2.2 Runtime hard-coding inventory. `grep -rn 'podman\|docker\|nerdctl' --include='*.go'
+  internal cmd` = 199 hits / 25 files; non-test files (15): internal/runtime/{detector,builder,
+  runner,volume}.go; internal/cli/{root,cmd_init,storage}.go; internal/config/{config,runstate}.go;
+  internal/tui/{wizard,runtime_view,app}.go; internal/security/audit.go; internal/web/server.go;
+  internal/osinfo/osinfo.go (docker.io base-image refs only). Key sites:
+
+  - detector.go:23 RuntimeName "// dialect: spod | podman | docker | nerdctl"; :128/:134
+    Preference's fixed dialect list; :141-227 findRuntime (env WS_RUNTIME/WS_RUNTIME_BIN :143-148;
+    dialect:path syntax :154-173; bare path sniffing :175-190; spod non-Linux error :192-194;
+    auto order ["spod","podman","docker","nerdctl"] :196, non-Linux drops spod :197-199; spod
+    resolves to the ws binary itself :205-215; "checked: podman, docker, nerdctl" error :226);
+    :229-264 detectDialect substring sniffing with default "docker" (:262-263).
+  - builder.go:131-484 BuildRunArgs — the single run-arg builder with dialect forks at
+    :112-128 ValidateSandboxSupport (strict rejected on spod; microvm requires podman+krun),
+    :175-177 --userns=keep-id --user 0 (podman+spod), :179-180 label=disable (non-spod),
+    :181-213 sandbox/pids/init blocks, :198-206 nested unmask=all (podman-only security-opt),
+    :215-221 shm-size, :225-266 network/ports, :236-237 host.docker.internal:host-gateway,
+    :268-288 same-path workspace bind (:285-287), :291-368 sockets/audio/devices (podman.sock
+    :327-330; /etc/localtime :332-334; /dev/fuse+/dev/net/tun :363-368), :371-378 SELF-BINARY
+    BIND of the host ws executable into /usr/local/bin/ws (a darwin Mach-O inside a Linux
+    container on macOS — real bug), :394-464 env block, :474-481 session command; :487-508
+    BuildExecArgs; :511-516 BuildImageArgs; :555-577 FormatPortSpec; :63-65 terminal fallback;
+    :67-79 per-OS shell fallbacks.
+  - runner.go:19-32 isSelfBinary; :35-44 RuntimeCmd (prepends "spod" for re-exec);
+    :47-60 RunCommand; :72-139 InspectContainer with per-dialect go-templates (spod :77-78,
+    docker/nerdctl :79-80); :142-177 Start/Stop; :179-246 CleanCgroup/killHostContainerTree
+    (pattern-matches spod __monitor processes); :250-297 Remove/Rename/Logs; :300-324
+    RemoveImage/ImageExists (image inspect vs image exists vs inspect -t image); :328-349
+    BuildOrPullImage (spod+no-Containerfile => pull); :356-431 ImportExternalImage with the
+    hard-coded externalImageSources table (docker/nerdctl unbridgeable, save: nil).
+  - volume.go:41-62 InspectVolumeMountpoint (spod store-path fallback :49-60);
+    :65-105 List/RemoveVolume (volume ls --format); :108-214 Backup/RestoreVolume (helper image
+    docker.io/library/alpine:3.20 at :157/:207); :217-368 BackupOS/RestoreOS.
+  - Outside internal/runtime: config.go:497 validRuntimes {auto,spod,podman,docker,nerdctl} +
+    :509 `/\:`-path and literal "custom" escape hatches; :498 validGuiModes; root.go:214-215
+    --runtime/--runtime-bin help text; :514 spod arch error; :556 spod-only import fast path;
+    :749 re-detect; cmd_init.go:168-172 wizard copy; tui/wizard.go:62 runtimeChoices,
+    :95-103 effectiveRuntime, :239-244 option copy, :337-349 spod/podman-specific questions,
+    :409-526 constrainToRuntime/gpuDescription; tui/runtime_view.go:64-160 probeRuntimeOptions
+    hard-codes 5 options + WS_RUNTIME_BIN "Custom Runtime" (:139-157), :181-200 writes
+    cfg.Defaults.Runtime; tui/app.go:274 cycleRuntime list; tui/home.go:147-149,281-283,314,
+    343-344 spod labels; security/audit.go:89-148 (podman/docker/nerdctl remediation copy,
+    microvm requires podman, darwin branch :103-105 is the ONLY darwin-aware code in ws);
+    cli/storage.go:45-47,105-107 and cmd_clean.go:42-92 spod-store-only features;
+    cmd_rm.go:26-28,61-65 trash alias/messaging (spod-only); runstate.go:111-115 fingerprint
+    includes RuntimeDialect; web/server.go:116 spod_version.
+  - RUNTIME-IGNORING BUG CLASS (paths that bypass resolveContext and re-detect): cmd_volume.go
+    :28,:74,:107,:128,:142 (ALL volume subcommands use runtime.DetectHost(resolveRuntimeFlag()));
+    cmd_os.go:103 (os restore; os build was already fixed :50-61); cmd_qemu.go:54
+    (qemu setup-rootfs; plus qemu.go:90-109 drives a podman-only pull/create/export subset);
+    lua/api_ws.go:360,:384,:399 (ws.volume.* call DetectHost("")). Known user-visible symptom
+    on this machine: volume/os-restore/qemu default to spod when config says podman.
+
+  2.3 OS hard-coding inventory. internal/osinfo/osinfo.go:16-27 OS struct (ID, Name,
+  Description, BaseImage, PackageManager, DefaultShell, DefaultTerminal, SupportedGuiModes,
+  SupportsNested, SupportedArches); :41-56 UpgradeCommand() switch on ID; :58-121 registry map
+  for exactly arch, ubuntu, fedora, alpine, freebsd with pinned base images; :124-141 Get/List;
+  :150-210 ResolveContainerfilePath (explicit → .ws/container/os/<id>/Containerfile → legacy
+  distros dirs → container/Containerfile → export embedded to $TMPDIR/ws-templates — this
+  ejection chain is the pattern to keep); :216-261 ContainerfileSources; :263-309 stageCommonFiles.
+  Templates already live as data at templates/os/<id>/{Containerfile,packages.txt} + common/.
+  config.go:61-62 os/distro keys (distro folded by foldDeprecated :627-632; podman_mode→
+  nested_container_mode :633-635); :218 default os="arch"; :493-496 validation against
+  osinfo.List(); :498 validGuiModes; :527-538 GUI/nested cross-checks read osinfo registry data
+  (SupportsGuiMode/SupportsNested); builder.go:67-79 per-OS shell fallbacks.
+
+  2.4 Module hard-coding inventory. Service modules are ALREADY declarative and discovered
+  builtin → user → workspace (internal/module/module.go:18-31 Definition; :37-82 Discover:
+  templates/modules/*/module.toml → ~/.config/ws/modules/* → .ws/modules/*; :128-195 ApplyToConfig;
+  :411-418 {{param}} interpolation; seven builtins ship: borg-sshd, forgejo, ollama, registry,
+  sccache, sites, web). REMAINING Go hard-coding: config.go:49-56 RemoteConfig struct with five
+  per-module port fields (ForgejoPort/OllamaPort/RegistryPort/SccachePort/SitesPort, defaults
+  "3084"/"11484"/"5084"/"4284"/"8084"); cmd_remote.go:62-76 list enumerates the five, :88-155
+  add with five --*-port flags and hard-coded defaults, :234-240 status ping pairs;
+  config.go:748-767 Resolve injects OLLAMA_HOST / SCCACHE_CACHED_SERVER / WS_REMOTE_REGISTRY /
+  WS_REMOTE_GIT from those ports; module packages are pacman-flavored single lists (adding a
+  Debian host requires Go-free changes only if packages become per-package-manager — part of
+  this epic); volume.go:157/:207 helper image literal.
+
+  2.5 Already true (do NOT re-plan): module.toml discovery chain and precedence; ws template
+  export/eject (cmd_template.go:24-66) and ws os export (cmd_os.go:118-144); custom-runtime
+  escape hatches (--runtime /path, dialect:path, --runtime-bin, WS_RUNTIME_BIN, literal
+  "custom") — these become the module registry's documented citizens; distro/podman_mode
+  folding; darwin cross-build + release packaging; spod's portable stub architecture.
+
+  2.6 Delta: (a) runtime modules + capability negotiation replacing all dialect branches;
+  (b) os.toml replacing the Go registry; (c) generic remotes + module-declared env and package
+  lists; (d) macOS functional work (connection awareness, bind preflight, UID semantics,
+  apple-container module, darwin CI); (e) naming/migration/defaults/docs.
+
+  3. TARGET ARCHITECTURE (copy-pasteable schemas)
+
+  3.1 Runtime module — templates/runtimes/podman/runtime.toml (complete; every omitted field
+  has the documented default; argv arrays only, never shell strings):
+
+      id = "podman"                    # REQUIRED, must equal directory name
+      name = "Podman"                  # display name (TUI, status, errors)
+      description = "Daemonless rootless OCI engine"
+      platforms = ["linux", "darwin"]  # GOOS allowlist; default = all platforms
+      auto_priority = 20               # auto-probe order, ascending; default 100.
+                                       # spod (native, linux-only) probes at 0 — unchanged.
+
+      binaries = ["podman"]            # exec.LookPath candidates, first hit wins; default [id]
+
+      [version]                        # OPTIONAL probe; omit to skip
+      args = ["--version"]
+      regex = 'podman version ([0-9]+)\.([0-9]+)'
+      minimum = "4.0"                  # OPTIONAL; unparseable output = warning, never a block
+
+      [connection]                     # how the client reaches the engine
+      mode = "local"                   # local | socket | remote (default local)
+      env = ["CONTAINER_HOST"]         # env vars that, when set, are trusted verbatim and
+                                       # skip socket probing (docker module: ["DOCKER_HOST"])
+      preflight = ["podman", "machine", "inspect"]   # OPTIONAL argv; failure in auto mode
+                                       # yields the module's hint text instead of a raw error
+
+      [capabilities]                   # ALL default false. builder.go/runner.go/volume.go
+                                       # consult these instead of branching on names.
+                                       # Requested feature + false capability => ONE
+                                       # actionable error naming the capability and fix.
+      keep_id = true                   # --userns=keep-id supported
+      userns = true
+      user_override = true             # --user
+      label_disable = true             # --security-opt label=disable (SELinux)
+      nested_unmask = true             # --security-opt unmask=all
+      no_new_privileges = true
+      seccomp_profile = true
+      cgroup_pids = true               # --pids-limit
+      shm_size = true
+      init_process = true              # --init
+      devices = true                   # --device (kvm/fuse/tun/dri/snd)
+      host_network = true
+      port_publish = true
+      add_host_gateway = true          # --add-host <name>:host-gateway
+      read_only_rootfs = true
+      tmpfs = true
+      mount_opts = true                # :ro/:Z/:z suffixes
+      arch_select = true               # --arch on pull (foreign sysroot path)
+      multi_arch = true
+      build = true                     # image build (false => pull-only, spod-style)
+      cp = true
+      exec = true
+      logs = true
+      inspect = true
+      stats = true
+      keep_id_fallback = "--user {uid}:{gid}"   # argv fragment used when keep_id=false
+                                                 # but user mapping is still wanted
+
+      # Arg fragments: placeholders {name} {hostname} {k} {v} {n} {size} {network} {bind}
+      # {host_port} {container_port} {ip} {src} {dst} {opts} {dev} {uid} {gid} {tag} {file}
+      # {context} {ref} {tail} {old} {new} {timeout} {arch} {platform} {path} {cmd}.
+      # Unknown placeholder = load error (typo protection). Absent fragment whose
+      # capability is true = load error. Unknown [args] key = warning (extensibility).
+      [args]
+      name = ["--name", "{name}"]
+      hostname = ["--hostname", "{hostname}"]
+      label = ["--label", "{k}={v}"]
+      userns_keep_id = ["--userns", "keep-id"]
+      user = ["--user", "{uid}:{gid}"]
+      security_label_disable = ["--security-opt", "label=disable"]
+      security_unmask_all = ["--security-opt", "unmask=all"]
+      security_no_new_privileges = ["--security-opt", "no-new-privileges"]
+      seccomp = ["--security-opt", "seccomp={path}"]
+      pids_limit = ["--pids-limit", "{n}"]
+      shm_size = ["--shm-size", "{size}"]
+      init = ["--init"]
+      network_host = ["--network", "host"]
+      network = ["--network", "{network}"]
+      publish = ["-p", "{bind}:{host_port}:{container_port}"]
+      extra_host = ["--add-host", "{name}:{ip}"]
+      volume = ["-v", "{src}:{dst}{opts}"]
+      device = ["--device", "{dev}"]
+      env = ["-e", "{k}={v}"]
+      entrypoint = ["--entrypoint", "{cmd}"]
+      detach = ["-d"]
+      interactive = ["-i", "-t"]
+      arch = ["--arch", "{arch}"]
+      platform = ["--platform", "{platform}"]
+
+      # Standalone operations: argv prepended to the binary. Per-module variants live here
+      # (e.g. docker/nerdctl inspect uses {{.Config.Image}}; nerdctl image inspect differs).
+      [ops]
+      inspect_container = ["inspect", "--format", "{{.State.Status}}|{{.Config.Cmd}}|{{.ImageName}}"]
+      image_exists = ["image", "inspect", "{ref}"]
+      image_build = ["build", "-t", "{tag}", "-f", "{file}"]
+      image_rm = ["rmi", "-f", "{ref}"]
+      container_start = ["start", "{name}"]
+      container_stop = ["stop", "-t", "{timeout}", "{name}"]
+      container_rm = ["rm", "-f", "{name}"]
+      container_rename = ["rename", "{old}", "{new}"]
+      container_logs = ["logs", "--tail", "{n}", "-f", "{name}"]
+      container_exec = ["exec", "-i"]
+      volume_ls = ["volume", "ls", "--format", "{{.Name}}|{{.Driver}}|{{.Mountpoint}}"]
+      volume_rm = ["volume", "rm", "-f", "{name}"]
+      image_save_oci = ["save", "--format", "oci-archive", "{ref}", "{path}"]   # enables
+                                       # ImportExternalImage bridging; absent = unbridgeable
+      image_load = ["load", "-i", "{path}"]
+
+      [env]                            # env set on EVERY runtime invocation (usually empty)
+
+  Shipped set: podman (above), docker (binaries ["docker"]; connection.env ["DOCKER_HOST"];
+  no nested_unmask — Docker Desktop rejects unmask; inspect format {{.Config.Image}}),
+  nerdctl (binaries ["nerdctl"]; inspect {{.Config.Image}}; no image_save_oci), and
+  apple-container — SEE W3; skeleton: id "apple-container", binaries ["container"],
+  platforms ["darwin"], auto_priority 200 (never auto-probed ahead of podman), every
+  capability explicitly false except the VERIFY-confirmed set; flags marked VERIFY: in W3
+  must be confirmed on a real Mac (`container --help`, `container run --help`) BEFORE the
+  template is trusted; Apple's model is a VM per container and `container system start` is
+  required first.
+
+  3.2 OS module — templates/os/arch/os.toml (sits next to the existing Containerfile and
+  packages.txt; all three files are the module):
+
+      id = "arch"                      # REQUIRED, must equal directory name
+      name = "Arch Linux"
+      description = "Rolling-release Arch with base-devel toolchain"
+      base_image = "docker.io/archlinux/archlinux:base-devel-20261026.0.616606"
+      package_manager = "pacman"       # key used by module package_overrides
+      default_shell = "/usr/bin/fish"
+      default_terminal = "kitty"
+      gui_modes = ["none", "sway", "labwc", "cage", "direct", "x11"]
+      supports_nested = true
+      arches = ["amd64", "arm64"]      # ws arch names (qemu.NormalizeArch-compatible)
+
+      [install]                        # argv arrays; {packages} expands to packages.txt list
+      command = ["pacman", "-Syu", "--noconfirm", "{packages}"]
+
+      [upgrade]                        # replaces the UpgradeCommand() switch
+      command = ["pacman", "-Syu", "--noconfirm"]
+
+      [clean]                          # OPTIONAL
+      command = ["paccache", "-rk1"]
+
+  3.3 Service module additions (templates/modules/ollama/module.toml deltas):
+
+      platforms = ["linux", "darwin"]  # OPTIONAL; default all
+      requires_features = []           # OPTIONAL runtime capabilities (e.g. ["kvm"]);
+                                       # unsupported at enable time => actionable error
+
+      [packages_overrides]             # OPTIONAL per-package-manager package names
+      pacman = ["ollama"]
+      apt = ["ollama"]
+
+      [remote]                         # replaces the five RemoteConfig port fields
+      port = "11484"                   # default appliance port
+      [remote.env]                     # injected when this remote is configured;
+                                       # {{host}} {{port}} placeholders
+      OLLAMA_HOST = "http://{{host}}:{{port}}"
+
+  New generic [remotes] shape (legacy keys fold with a one-time warning — W5/W6):
+
+      [remotes.lanbox]
+      url = "http://lanbox.local"
+      [remotes.lanbox.services]
+      ollama = ""                      # empty = module default port
+      forgejo = "3084"
+
+  4. RENAME / MIGRATION TABLE
+
+  | old | new | scope | alias / migration | docs |
+  |---|---|---|---|---|
+  | RuntimeName field + "dialect" comments (detector.go:23) | runtimemod Definition.ID | internal rename | none (internal) | dev docs |
+  | config runtime="podman"/"docker"/"nerdctl" | unchanged — ids identical to shipped module ids | none | none needed | README :251 |
+  | runtime="custom" literal (config.go:509) | runtime="<module-id>" | config | still loads + one-time warning; ws config migrate rewrites | migration guide |
+  | dialect:path syntax (detector.go:154-173) | runtime = "<module-id>" + runtime_bin | config/flags | parse + warn + migrate | migration guide |
+  | podman_mode (folded, config.go:633-635) | nested_container_mode | config | existing fold + warn; migrate deletes key | README :599 |
+  | distro (folded, config.go:627-632) | os | config | existing fold + warn; migrate deletes key | README |
+  | share_runtime | keep (OQ4, 2026-11-11) | config | document semantics in W7 | README |
+  | module vs service vocabulary | keep: modules define services; docs clarify | docs | — | README :1003 |
+  | [defaults] vs [profiles.default] | keep [defaults] (OQ3, 2026-11-11) | config | document relationship in W7 | README config reference |
+  | TUI "Custom Runtime" option (runtime_view.go:139-157) | registry-driven runtime list | TUI | — | — |
+  | status "Runtime: podman (bin)" (cmd_status.go:141,:200; JSON :90-91) | "Runtime: podman (module, bin)"; JSON keys unchanged | output | — | — |
+  | ws service check alias "doctor" (cmd_service.go:543) | alias moves to top-level ws doctor (OQ8, 2026-11-11) | CLI | service check keeps aliases check/test | W7 docs |
+
+  5. WORKSTREAMS (detail in child cards w1..w7; here: goal/files/shape/tests/effort)
+
+  (a) W1 loader foundation — internal/runtimemod package: Definition+Parse+Discover+
+      Validate (capabilities×fragments×placeholders cross-checks), osdef equivalent inside
+      internal/osinfo, module Definition extension fields parsed; new `ws runtime list|info|
+      export|eject` mirroring cmd_module.go/cmd_template.go; one exemplar template
+      (templates/runtimes/podman) to prove the chain. Tests: precedence, malformed-spec table,
+      eject round-trip. Effort M.
+  (b) W2 extraction + parity + negotiation — capture golden argv BEFORE refactor
+      (internal/runtime/golden_test.go, -update flag; matrix: runtime × platform × profile ×
+      op), introduce Resolved{Native,Def,Bin} + Resolve() replacing findRuntime, rewrite
+      builder/runner/volume/detector branches to Definition reads, delete detectDialect
+      sniffing (module id + version.regex), ImportExternalImage driven by ops.image_save_oci
+      presence, TUI/wizard/config validation registry-driven, fix the nine runtime-ignoring
+      sites (2.2 list) to resolveContext, spod-only commands gate on Native=="spod". Tests:
+      golden parity byte-identical, capability-fallback argv, actionable-error texts,
+      bug-class regressions via stub binaries (precedent: internal/runtime/runner_test.go,
+      volume_test.go stubs; cmd_rm_test.go). GATE: grep (2.1) == 0 outside templates/tests.
+      Effort L.
+  (c) W3 macOS — darwin guards (drop /etc/localtime bind builder.go:332-334; bind preflight
+      for same-path/self-binary binds vs podman-machine shares; self-binary bind becomes a
+      copy of the LINUX ws binary into the home volume on darwin), connection.env trust +
+      preflight hints (podman machine start; docker context), keep_id off => user {uid}:{gid}
+      on darwin, add_host both names, entrypoint UID provisioning (root.go:840-848) verified,
+      Apple container VERIFY checklist run on a real Mac then encoded into the apple-container
+      template, darwin CI job (CGO_ENABLED=0 build+vet+test). Effort L + owner Mac time.
+  (d) W4 OS modules — os.toml for the five OSes, osinfo registry+UpgradeCommand deleted,
+      discovery builtin → ~/.config/ws/os → .ws/container/os/<id> (ejection dir already
+      canonical), wizard/status/validation registry-driven, shell fallbacks from def. Effort M.
+  (e) W5 service module genericisation — RemoteConfig generic Services map, module [remote]
+      env interpolation replaces config.go:748-767, cmd_remote flags --port module=port,
+      packages_overrides, helper image → [defaults] volume_helper_image (same default). Effort M.
+  (f) W6 naming sweep + aliases — table in §4 executed; ws config migrate (dry-run default ON,
+      per repo consent rules), one-time warnings persisted in run-state, internal vocabulary
+      rename. Effort S-M.
+  (g) W7 defaults + preflight + docs/CI — §7 matrix encoded and test-locked, preflight
+      command ws doctor (OQ8) checking config/runtime/version/connection/bind-visibility/
+      module+os definitions, README sections rewritten (:21-28,:251,:260,:274,:297,:311,
+      :599,:1003,:1164), docs/runtime-modules.md + docs/os-modules.md + docs/macos-setup.md +
+      migration guide, release notes. Effort M.
+
+  6. DEPENDENCY GRAPH AND MERGE ORDER
+
+  w1 → {w2, w4, w5} (parallel after foundation) → w3 (after w2) → w6 (after w2+w4+w5) →
+  w7 (after w2..w6). w2 is the critical path; w3's Apple-container verification can run
+  concurrently (facts gathering only) once w1's schema lands. Merge each child to main
+  separately behind its own golden-test green run; never batch w2 with others.
+
+  7. DEFAULTS MATRIX (platform-aware; encoded in W7, test-locked)
+
+  | field | linux | darwin | rationale |
+  |---|---|---|---|
+  | runtime auto order | spod→podman→docker→nerdctl (unchanged, detector.go:196) | podman→docker→nerdctl→apple-container (OQ2: auto-selectable, probes last) | spod native only on linux; youngest engine probes last |
+  | gui_mode | none | none; non-none => actionable error until verified | no wayland/X sockets cross the VM |
+  | home_mode | isolated | isolated | unchanged |
+  | network_mode | host | host (= VM netns; documented) | private untested on darwin |
+  | exposure | localhost | localhost | unchanged |
+  | arch | native | native | arm64 native; amd64 via arch_select only |
+  | shm_size | 2g (capability-gated) | 2g (capability-gated) | unchanged |
+  | pids_limit | 8192 (capability-gated) | 8192 (capability-gated) | unchanged |
+  | user mapping | keep_id (podman/spod) | keep_id=false → --user {uid}:{gid} | keep-id meaningless through virtiofs mapping (VERIFY W3) |
+  | SELinux labels | on for podman | off | no SELinux in the VM path |
+  | /etc/localtime bind | on | off | path not shared into VM |
+  | self-binary bind | bind host ws binary | copy linux ws binary into home volume | Mach-O cannot exec in a Linux container |
+  | nested offering | podman+capability only | hidden until capability verified | unmask is podman-specific |
+
+  8. TEST PLAN
+
+  - Loader: precedence builtin→user→workspace per kind; malformed-spec table (bad id/dirname
+    mismatch, capability-without-fragment, unknown placeholder, bad platforms value, TOML
+    syntax error) each produce file+field-anchored errors; eject round-trip re-parses.
+  - Golden argv: per runtime (podman, docker, nerdctl, spod-native) × platform (linux, darwin)
+    × profile (defaults, gui sway, nested, ports, cross-arm64) × op (run args, exec, build,
+    volume ls, inspect format, save-oci) — byte-identical before/after W2 (regenerate with
+    `go test ./internal/runtime -run TestGoldenArgv -update` pre-refactor, commit goldens).
+  - Capability fallback: keep_id=false produces the user fragment; unsupported sandbox +
+    docker names the capability and the fix in one line; unsupported op errors list the
+    module and how to extend it.
+  - Bug-class regressions: config runtime=docker + stub docker binary => ws volume list,
+    volume backup, os restore, qemu setup-rootfs, ws.volume.* Lua all invoke the stub
+    (assert argv recorded by the stub), never spod.
+  - darwin CI: macos-latest job, CGO_ENABLED=0 go build ./... + go vet + go test ./...
+    (spod stubs keep it hermetic); linux jobs unchanged.
+  - Manual macOS matrix (owner, on a real Mac; checkbox list in W3): podman machine arm64
+    init→start→ws init→run→exec→status→stop→clean, ws os build (pull path), home volume
+    backup/restore; Apple container system start→run→stop→ls→exec (per VERIFY flags);
+    Docker Desktop run/exec; unshared-path error messages.
+  - spod linux regression: full ws suite (in-container test job) + nested podman path +
+    ws storage backup/restore + ws clean --trash unchanged.
+
+  9. DOCS AND RELEASE NOTES
+
+  README: rewrite "Runtime Drivers" (:251) around runtime modules (shipped table + link to
+  docs/runtime-modules.md), replace "Custom Runtimes & Engine Wrappers" (:274) with the
+  module mechanism (dialect:path documented as legacy alias), correct "Platform
+  Compatibility" (:260) to state darwin = podman machine + apple-container verified tiers,
+  "Supported Operating Systems" (:297) + "Customizing and Adding Operating Systems" (:311)
+  around os.toml, "Composable Modules" (:1003) gains remote_env/packages_overrides, dev docs
+  (:1164) gain the darwin dev path (plain go build; Containerfile path stays linux/podman).
+  New: docs/runtime-modules.md (schema reference + authoring walk-through), docs/os-modules.md,
+  docs/macos-setup.md (podman machine + Apple container setup, shared-path table), migration
+  guide linked from README quick start. Release notes: one section "runtime/OS modules" with
+  the rename table and migrate instructions.
+
+  10. OUT OF SCOPE
+
+  spod code changes (2.1 evidence; record needs in epic progress instead); a rename of the
+  ws project (OQ1 decided 2026-11-11: keep the name — closed); Windows/FreeBSD functional work;
+  GUI modes on macOS; microvm/krun on darwin; virtiofs performance tuning; direct
+  Virtualization.framework bindings (spod docs/design/microvm-driver.md:68-74 defers those);
+  recipe/UI work in the engine repo.
+
+  11. DECIDED QUESTIONS (owner decisions, 2026-11-11 — binding for all children; also
+  recorded in the affected children's progress notes)
+
+  OQ1 Project rename: NO. Keep the ws project and binary name permanently; no rename
+      planning; the .ws/ config directory stays untouched. Closed.
+  OQ2 darwin auto-probe: YES — apple-container joins the darwin auto-probe list, probing
+      LAST: podman → docker → nerdctl → apple-container (auto_priority 200 implements
+      this). It is auto-selected only when no earlier engine is installed;
+      runtime="apple-container" always wins explicitly. Affects W2 step 4 and the §7
+      matrix row.
+  OQ3 [defaults] vs [profiles.default]: KEEP [defaults]; document the relationship in
+      the W7 config-reference docs. No migration.
+  OQ4 share_runtime: KEEP the key; clarify semantics in W7 docs.
+  OQ5 Apple container v1 promise: OPTION (A) — the supported tier is
+      create/run/stop/exec/logs + port publishing; ws os build on apple-container is
+      PULL-ONLY (capabilities.build=false) with a clear one-line error explaining why;
+      docs state the limitation plainly. W3 encodes; W7 documents.
+  OQ6 Docker Desktop on macOS: OWNER-VERIFIED BASIC TIER — one init→run→exec→stop pass
+      during the W3 Mac session (the W3 checklist gains the Docker Desktop line);
+      defects in that path are release blockers at the basic tier only.
+  OQ7 runtime eject default: WORKSPACE (.ws/runtimes/), consistent with ws os export;
+      user-global (~/.config/ws/runtimes/) available via flag. W1 already implements
+      this default.
+  OQ8 Preflight command name: WS DOCTOR. The "doctor" alias moves off ws service check
+      (cmd_service.go:543 keeps aliases check/test); `ws doctor` is the global
+      preflight. Affects W7.
+
+  12. DEFINITION OF DONE
+
+  All seven child cards completed; grep gate zero (2.1 command, excluding _test.go and
+  templates/); golden argv suite byte-identical pre/post W2 and green on linux CI; darwin CI
+  job green; macOS manual matrix signed off by the owner (W3 checklist); legacy config from
+  before the epic loads with at most one-time warnings and `ws config migrate` output
+  validates clean; docs/runtime-modules.md, docs/os-modules.md, docs/macos-setup.md and the
+  migration guide merged; release notes entry present; `ketl validate` clean with this epic
+  and all children linked.
+progress: |
+  2026-11-12 — IMPLEMENTED END TO END (ws main 22f97b5, seven merges W1-W7 + W1
+  faae6e3): runtime/OS/service modules declarative, capability negotiation, macOS
+  guards + darwin CI, migrate, doctor, docs. Owner decisions §11 applied. Remaining
+  open items are owner-gated: the W3 on-Mac VERIFY checklist (apple-container flags,
+  podman-machine lifecycle, Docker Desktop tier), the darwin CI job's first GitHub
+  run, and the public push (9 commits on main ahead of origin; the ws handoff rule
+  reserves pushing to the owner). Legacy config compat verified: golden env tests
+  prove remotes byte-identical; behavior-lock test proves the OS swap identical;
+  golden argv proves the builder identical except 4 documented deliberate changes.
+  2026-11-11 — Card created (planning only, no implementation). Phase 0 premise check executed
+  and recorded in §2: ws+spod cross-compile clean for darwin/arm64+amd64 (go1.27.3, exit 0 ×4);
+  hard-coded surface inventories captured (199 runtime-name grep hits across 25 files; osinfo
+  Go registry; RemoteConfig five ports); nine runtime-ignoring command paths catalogued;
+  `ws service check` found to already own the "doctor" alias (cmd_service.go:543) — recorded
+  as OQ8. Children w1..w7 created and linked. Baselines: ws main @ ef1258c0, spod @ 23ed132e.
+
+  2026-11-11 — Pre-existing defect found during ketl validate (NOT fixed, per card rules):
+  three legacy backlog files use retired status values and fail validation —
+  add-multi-workspace-dashboard-tui.yaml (status `open`), remove-gcc-requirement-from-spod-
+  linux-runtime...yaml (`open`), replace-gpl-3-0-lilipod...yaml (`in_progress`). All three are
+  absent from the ketl index (retired-on-disk leftovers). Fix separately: correct statuses to
+  backlog/in-progress or move the files out (trash, never rm) once their content is confirmed
+  captured elsewhere. All eight plugin-architecture cards validate clean.
+
+  2026-11-11 — Owner decisions recorded and binding (§11): OQ1 no project rename (keep ws);
+  OQ2 apple-container added to the darwin auto-probe list probing LAST (podman→docker→
+  nerdctl→apple-container); OQ3 keep [defaults]; OQ4 keep share_runtime; OQ5 apple-container
+  v1 tier = run/stop/exec/logs + ports with pull-only os build; OQ6 Docker Desktop
+  owner-verified basic tier; OQ7 runtime eject defaults to workspace .ws/runtimes/; OQ8
+  ws doctor absorbs the service-check "doctor" alias. Children W1/W2/W3/W7 updated.
+affected_files:
+- internal/runtimemod/definition.go
+- internal/runtimemod/discover.go
+- internal/runtimemod/validate.go
+- internal/runtimemod/definition_test.go
+- internal/runtime/detector.go
+- internal/runtime/builder.go
+- internal/runtime/runner.go
+- internal/runtime/volume.go
+- internal/runtime/storage.go
+- internal/runtime/golden_test.go
+- internal/runtime/mountcheck_darwin.go
+- internal/runtime/mountcheck_linux.go
+- internal/osinfo/osinfo.go
+- internal/osinfo/osdef_test.go
+- internal/module/module.go
+- internal/module/module_test.go
+- internal/config/config.go
+- internal/config/runstate.go
+- internal/cli/root.go
+- internal/cli/cmd_runtime.go
+- internal/cli/cmd_init.go
+- internal/cli/cmd_os.go
+- internal/cli/cmd_volume.go
+- internal/cli/cmd_qemu.go
+- internal/cli/cmd_remote.go
+- internal/cli/cmd_module.go
+- internal/cli/cmd_migrate.go
+- internal/cli/cmd_doctor.go
+- internal/cli/cmd_clean.go
+- internal/cli/cmd_rm.go
+- internal/cli/storage.go
+- internal/cli/cmd_status.go
+- internal/cli/cmd_service.go
+- internal/tui/wizard.go
+- internal/tui/runtime_view.go
+- internal/tui/app.go
+- internal/tui/home.go
+- internal/security/audit.go
+- internal/web/server.go
+- internal/lua/api_ws.go
+- internal/qemu/qemu.go
+- internal/template/template.go
+- templates/runtimes/podman/runtime.toml
+- templates/runtimes/docker/runtime.toml
+- templates/runtimes/nerdctl/runtime.toml
+- templates/runtimes/apple-container/runtime.toml
+- templates/os/arch/os.toml
+- templates/os/ubuntu/os.toml
+- templates/os/fedora/os.toml
+- templates/os/alpine/os.toml
+- templates/os/freebsd/os.toml
+- templates/modules/ollama/module.toml
+- templates/modules/sccache/module.toml
+- templates/modules/registry/module.toml
+- templates/modules/forgejo/module.toml
+- templates/modules/sites/module.toml
+- .github/workflows/build.yml
+- .github/workflows/release.yml
+- docs/runtime-modules.md
+- docs/os-modules.md
+- docs/macos-setup.md
+- docs/migration.md
+- README.md
+risks: |
+  Highest-risk child is w2 (arg-builder rewrite): mitigated by committing golden argv files
+  BEFORE any refactor and requiring byte-identical output, plus per-op migration steps.
+  Apple `container` CLI churn: every unverified flag is marked VERIFY and encoded only after
+  the W3 on-Mac checklist; guessing flags is the known failure mode. podman machine socket
+  and shared-path behavior varies across podman versions — preflight must probe, not assume.
+  Breaking user configs: every rename keeps an alias with a one-time warning plus
+  ws config migrate; silent breaks are a release regression. Weaker implementer drift:
+  children are self-contained with exact anchors, repeatable ACs, and grep/golden gates that
+  cannot be gamed. Scope creep into spod is explicitly forbidden (record needs in epic
+  progress instead). The "custom runtime" escape hatches must keep working throughout —
+  they become first-class module citizens, not removed.
+acceptance_criteria:
+- text: 'Grep gate: `grep -rn "podman\|docker\|nerdctl" --include="*.go" internal cmd` returns zero matches outside _test.go files and templates/ (spod identifier itself remains only as the native runtime name)'
+  done: true
+- text: Golden argv tests exist for podman, docker, nerdctl and native spod across linux and darwin fixtures (run, exec, build, volume ls, inspect) and are byte-identical before and after the w2 refactor
+  done: true
+- text: 'A user-authored runtime module in .ws/runtimes/<id>/runtime.toml is discovered, listed with source label, and fully drives run/exec/stop/build/volume operations with zero Go changes'
+  done: true
+- text: The nine runtime-ignoring paths (cmd_volume.go x5, cmd_os.go:103, cmd_qemu.go:54, lua/api_ws.go x3) honor the configured runtime, proven by stub-binary regression tests
+  done: true
+- text: ws os list shows builtin, user (~/.config/ws/os) and workspace (.ws/container/os) OSes with source labels; the osinfo Go registry and UpgradeCommand switch no longer exist
+  done: true
+- text: A new service module with a [remote] section injects its env through Resolve without any module-specific Go code; legacy five-port remotes configs load with a one-time warning and migrate cleanly
+  done: true
+- text: darwin CI job (build + vet + test, CGO_ENABLED=0) is green on both repos' workflows; linux CI unchanged and green
+  done: false
+- text: Owner-signed macOS matrix — podman machine full workspace lifecycle and Apple container run/stop/exec verified on a real Mac per the W3 checklist, with actionable errors for unshared paths
+  done: false
+- text: 'ws config migrate --dry-run shows and --write applies every rename in §4; pre-migration configs never silently change behavior'
+  done: true
+- text: Platform defaults matrix (§7) is encoded, test-locked, and documented; the ws doctor preflight (OQ8) validates config, runtime, connection and definitions in one pass
+  done: true

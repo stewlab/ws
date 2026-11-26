@@ -1,0 +1,16 @@
+id = "fedora"
+name = "Fedora 41"
+description = "Red Hat stack with current GCC/Clang tooling and a Wayland desktop"
+base_image = "registry.fedoraproject.org/fedora:41"
+package_manager = "dnf"
+default_shell = "/bin/bash"
+default_terminal = "kitty"
+gui_modes = ["sway", "labwc", "cage", "direct", "none"]
+supports_nested = true
+arches = ["x86_64", "aarch64", "ppc64le", "s390x"]
+
+[install]
+command = ["dnf", "install", "-y", "{packages}"]
+
+[upgrade]
+command = ["sh", "-c", "sudo dnf upgrade -y"]

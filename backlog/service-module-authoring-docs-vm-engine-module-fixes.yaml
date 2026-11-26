@@ -1,0 +1,56 @@
+hash: b3bd278a5a1a2bbe
+title: Service-module authoring docs + VM-engine module fixes
+priority: high
+status: completed
+branch: docs/service-modules
+tags:
+- ws
+- modules
+- docs
+- proxy
+- task
+- vm-engines
+relations: []
+depends_on: null
+supersedes: null
+created: 2026-11-22 05:51
+updated: 2026-11-22 05:51
+completed: 2026-11-22
+problem: |
+  Service modules had no module.toml schema reference and no write-your-own
+  walkthrough (runtime and OS modules each have one; the readme-options plan
+  proposed MODULES_AND_SERVICES.md that was never created). Executing a
+  from-scratch tutorial against a real workspace exposed three VM-engine
+  gaps: (1) module.ApplyToConfig interpolated {{port}}/{{bind_addr}} into
+  service commands/env, but the e3ede93 auth-proxy wrap remaps {{port}} to
+  an ephemeral upstream — every module HTTP service on a VM engine died
+  with "address already in use" against the proxy's own listener;
+  (2) `ws task` read cfg.Tasks without the module expansion, so module
+  tasks were invisible; (3) resolveContext never expanded modules, so
+  module ports never reached the profile and the builder's
+  publish-on-VM-engines switch never fired — module services were
+  unreachable from the host machine.
+solution: |
+  docs/service-modules.md mirroring runtime-modules.md: three module kinds,
+  discovery layers, full annotated schema, expansion semantics,
+  interpolation vocabulary (engine placeholders vs merge-time params),
+  lifecycle, ordering (depends_on inert — wait-loop idiom), verified
+  from-scratch walkthrough, gotchas. Code: keep {{port}}/{{bind_addr}} as
+  placeholders in merged service commands/env (engine substitutes; proxy
+  remaps); ws task runs ApplyToConfig; resolveContext expands modules before
+  resolving the profile so ports publish on VM engines. server-modules.md
+  builtin table refreshed against the shipped module.tomls.
+progress: |
+  All shipped on feat/home-volume-location (b263122) + docs/service-modules
+  (226b314). Walkthrough E2E on darwin/podman: module list/info/enable,
+  service start behind the token proxy, status healthy, curl 401 without
+  token / 200 with token through the published port, ws task runs the
+  module task. Regression tests pin the placeholder contract and task
+  visibility.
+affected_files: []
+risks: |
+  Dev machines running a stale ~/.local/share/ws/bin/ws-linux-<arch> cache
+  binary against a newer host ws will still see the old proxy behavior —
+  the cache must be rebuilt with the host (GOOS=linux go build into the
+  cache path) whenever host/container contract changes.
+acceptance_criteria: []

@@ -1,0 +1,218 @@
+# ws Server Container Configuration
+# Host-OS agnostic server appliance (Borg SSH vault, Ollama LLM, sccache, Forgejo, OCI Registry, Web UI).
+# Customize interactively with: ws bootstrap
+
+version = "1"
+default_profile = "default"
+
+[security]
+default_exposure = "localhost"
+sandbox = "standard"
+
+[defaults]
+# Ubuntu LTS: multi-arch (native arm64 on Apple Silicon), 5-year support,
+# and the production-server default. Arch is x86_64-only in container
+# registries (emulated on arm64) and not a production server OS.
+os = "ubuntu"
+arch = "native"
+runtime = "auto"
+gui_mode = "none"
+home_mode = "isolated"
+network_mode = "host"
+share_runtime = "minimal"
+nested_container_mode = "off"
+shm_size = "4g"
+pids_limit = 8192
+container_name = "ws-server"
+shell = "/bin/bash"
+update_on_create = true
+# Ubuntu packages plus the upstream Forgejo, Forgejo runner, and Ollama
+# binaries Ubuntu does not ship. The companion install-tools.sh is copied
+# next to this file by `ws init --template server`.
+update_command = "sh /workspace/.ws/install-tools.sh"
+ports = [
+  "2284:2284",
+  "11484:11484",
+  "4284:4284",
+  "3084:3084",
+  "5084:5084",
+  "8084:8084",
+  "8484:8484",
+]
+
+[hardware]
+gpu = true
+audio = false
+kvm = true
+
+[envs]
+COLORTERM = "truecolor"
+OLLAMA_HOST = "127.0.0.1:11484"
+
+[services.borg-sshd]
+description = "SSH server for Borg backup repositories"
+port = "2284"
+protocol = "ssh"
+command = ["sh", "-c", "sudo ssh-keygen -A && sudo mkdir -p /run/sshd && sudo mkdir -p /srv/backups/borg && sudo chown -R ${USER:-$(id -un)} /srv/backups/borg && sudo usermod -p '*' ${USER:-$(id -un)} 2>/dev/null || true; mkdir -p $HOME/.ssh && chmod 700 $HOME/.ssh && if [ -f /workspace/.ws/authorized_keys ]; then cp /workspace/.ws/authorized_keys $HOME/.ssh/authorized_keys && chmod 600 $HOME/.ssh/authorized_keys; fi && exec sudo /usr/sbin/sshd -D -e -o ListenAddress={{bind_addr}} -p {{port}}"]
+
+[services.ollama]
+description = "Ollama local LLM server with GPU passthrough"
+port = "11484"
+health_url = "http://{{bind_addr}}:{{port}}/api/tags"
+command = ["ollama", "serve"]
+env = { OLLAMA_HOST = "{{bind_addr}}:{{port}}" }
+
+[services.sccache]
+description = "sccache distributed Rust/C++ compilation cache"
+port = "4284"
+protocol = "tcp"
+# socat fronts loopback-only sccache on {{bind_addr}}:{{port}} so a
+# published port (macOS/VM engines) can reach it; see modules/sccache.
+command = ["sh", "-c", "inner=$(( {{port}} + 20000 )); SCCACHE_SERVER_PORT=$inner sccache >/tmp/ws-sccache.log 2>&1 & sp=$!; socat TCP-LISTEN:{{port}},bind={{bind_addr}},fork,reuseaddr TCP4:localhost:$inner >/dev/null 2>&1 & sap=$!; cleanup() { kill $sp $sap 2>/dev/null; }; trap cleanup EXIT; trap 'cleanup; exit 0' TERM INT; sleep 1; kill -0 $sp || { echo 'sccache failed to start' >&2; exit 1; }; wait $sap"]
+env = { SCCACHE_SERVER_PORT = "{{port}}", SCCACHE_IDLE_TIMEOUT = "0", SCCACHE_START_SERVER = "1", SCCACHE_NO_DAEMON = "1" }
+
+[services.forgejo]
+description = "Forgejo Git server"
+port = "3084"
+health_url = "http://{{bind_addr}}:{{port}}/api/v1/version"
+command = ["sh", "-c", "sh /workspace/.ws/forgejo-setup.sh {{bind_addr}} {{port}} && exec forgejo web --work-path $HOME/.forgejo --config $HOME/.forgejo/custom/conf/app.ini --port {{port}}"]
+
+[services.forgejo-runner]
+description = "Forgejo Actions CI runner daemon"
+command = ["sh", "-c", "cd $HOME && while true; do until curl -s http://{{bind_addr}}:3084/api/v1/version >/dev/null 2>&1; do sleep 1; done; if [ ! -f .runner ]; then TOKEN=$(forgejo actions generate-runner-token --work-path $HOME/.forgejo --config $HOME/.forgejo/custom/conf/app.ini 2>/dev/null | tr -d '\\r\\n'); if [ -n \"$TOKEN\" ]; then forgejo-runner register --no-interactive --instance http://{{bind_addr}}:3084 --token \"$TOKEN\" --name \"ws-runner\" --labels \"self-hosted:host,arch:host,linux:host\" || true; fi; fi; if [ -f .runner ]; then forgejo-runner daemon || rm -f .runner; fi; sleep 2; done"]
+
+[services.registry]
+description = "Local LAN OCI container registry"
+port = "5084"
+access_url = "http://{{bind_addr}}:{{port}}/v2/"
+health_url = "http://{{bind_addr}}:{{port}}/v2/"
+env = { REGISTRY_HTTP_ADDR = "{{bind_addr}}:{{port}}" }
+command = ["sh", "-c", "if command -v registry >/dev/null 2>&1 && [ -f /etc/docker/registry/config.yml ]; then exec registry serve /etc/docker/registry/config.yml; else exec socat TCP-LISTEN:{{port}},bind={{bind_addr}},fork,reuseaddr TCP:{{bind_addr}}:3084; fi"]
+
+[services.sites]
+description = "Project website & static documentation server"
+port = "8084"
+health_url = "http://{{bind_addr}}:{{port}}/"
+command = ["sh", "-c", "DIR=/workspace; if [ -d /workspace/.ws/site ]; then DIR=/workspace/.ws/site; fi; exec python3 -m http.server {{port}} --bind {{bind_addr}} --directory \"$DIR\""]
+
+[services.web]
+description = "ws Web UI Dashboard"
+port = "8484"
+health_url = "http://{{bind_addr}}:{{port}}/api/v1/status"
+command = ["ws", "web", "--port", "{{port}}", "--exposure", "{{exposure}}"]
+
+[services.forgejo-backup]
+description = "Automated daily Forgejo backup daemon (dumps into .ws/backups/)"
+command = ["sh", "-c", "while true; do sleep 86400; mkdir -p /workspace/.ws/backups; sudo -u ${USER:-$(id -un)} forgejo dump --work-path $HOME/.forgejo --config $HOME/.forgejo/custom/conf/app.ini --file /workspace/.ws/backups/forgejo-dump-$(date +%Y%m%d-%H%M%S).tar.gz --type tar.gz 2>/dev/null; find /workspace/.ws/backups -name 'forgejo-dump-*.tar.gz' -mtime +14 -delete 2>/dev/null || true; done"]
+auto_start = false
+
+# ── Backup Tasks & Configuration ──
+
+[tasks.backup-forgejo]
+description = "Create atomic dump of Forgejo repos, database, and config into .ws/backups"
+target = "container"
+command = "sh -c 'mkdir -p /workspace/.ws/backups && sudo -u ${USER:-$(id -un)} forgejo dump --work-path $HOME/.forgejo --config $HOME/.forgejo/custom/conf/app.ini --tempdir /tmp --file /workspace/.ws/backups/forgejo-dump-$(date +%Y%m%d-%H%M%S).tar.gz --type tar.gz && echo \"[ws] Forgejo backup written to .ws/backups/\"'"
+
+[tasks.restore-forgejo]
+description = "Restore Forgejo from a dump archive: ws task restore-forgejo <archive.tar.gz>"
+target = "container"
+command = "sh -c 'if [ -z \"$1\" ]; then echo \"Usage: ws task restore-forgejo <archive.tar.gz>\" >&2; exit 1; fi; ARCHIVE=\"$1\"; if [ ! -f \"$ARCHIVE\" ] && [ -f \"/workspace/$ARCHIVE\" ]; then ARCHIVE=\"/workspace/$ARCHIVE\"; fi; if [ ! -f \"$ARCHIVE\" ] && [ -f \"/workspace/.ws/backups/$ARCHIVE\" ]; then ARCHIVE=\"/workspace/.ws/backups/$ARCHIVE\"; fi; if [ ! -f \"$ARCHIVE\" ]; then echo \"[ws] Error: archive not found: $ARCHIVE\" >&2; exit 1; fi; echo \"[ws] Restoring Forgejo from $ARCHIVE...\"; TMP=$(mktemp -d); tar -C \"$TMP\" -xzf \"$ARCHIVE\"; cp -rf \"$TMP/custom\" $HOME/.forgejo/; cp -rf \"$TMP/data\" $HOME/.forgejo/; chown -R ${USER:-$(id -un)} $HOME/.forgejo; rm -rf \"$TMP\"; echo \"[ws] Restore complete. Restart service with: ws module start forgejo\"'"
+
+[tasks.rotate-backups]
+description = "Prune backups in .ws/backups older than 14 days"
+target = "host"
+command = "sh -c 'if [ -d .ws/backups ]; then find .ws/backups -name \"forgejo-dump-*.tar.gz\" -mtime +14 -delete; fi'"
+
+[backup]
+sources = [
+  ".ws/backups",
+  "~/.forgejo",
+]
+keep_daily = 7
+keep_weekly = 4
+keep_monthly = 6
+
+[bootstrap]
+title = "ws Server Appliance Bootstrap"
+description = "Select and configure background services for this server container"
+
+[[bootstrap.prompts]]
+id = "services"
+type = "multiselect"
+title = "Select server features to enable inside this container:"
+description = "Space to toggle, Enter to confirm"
+defaults = ["borg-sshd", "ollama", "sccache", "forgejo", "registry", "sites", "web"]
+options = [
+  { label = "Borg Backup SSH Vault (sshd + borg serve)", value = "borg-sshd" },
+  { label = "Local LLM Server (Ollama with GPU passthrough)", value = "ollama" },
+  { label = "Distributed Rust/C++ Compilation Cache (sccache)", value = "sccache" },
+  { label = "Forgejo Git Server + Actions Runner", value = "forgejo" },
+  { label = "Local LAN OCI Container Registry", value = "registry" },
+  { label = "Project Website & Documentation Server", value = "sites" },
+  { label = "ws Web UI Dashboard", value = "web" },
+  { label = "Automated Daily Forgejo Backup Daemon", value = "forgejo-backup" },
+]
+
+[[bootstrap.prompts]]
+id = "borg_port"
+type = "input"
+title = "SSH port for the containerized Borg server:"
+default = "2284"
+when = "services:borg-sshd"
+
+[[bootstrap.prompts]]
+id = "borg_dir"
+type = "input"
+title = "Container directory for Borg backup repositories:"
+default = "/srv/backups/borg"
+when = "services:borg-sshd"
+
+[[bootstrap.prompts]]
+id = "ollama_models"
+type = "multiselect"
+title = "Select Ollama LLM models to pre-pull into persistent volume:"
+description = "Models are stored in the container's persistent home volume"
+defaults = ["qwen2.5-coder:14b", "nomic-embed-text"]
+when = "services:ollama"
+options = [
+  { label = "Qwen 2.5 Coder 14B (Dense coding & refactoring)", value = "qwen2.5-coder:14b" },
+  { label = "Qwen 3 30B-A3B (Fast MoE coding & reasoning for 32GB RAM)", value = "qwen3:30b-a3b" },
+  { label = "Qwen 2.5 Coder 32B (Large dense coding)", value = "qwen2.5-coder:32b" },
+  { label = "Nomic Embed Text (Fast codebase embeddings / RAG)", value = "nomic-embed-text" },
+  { label = "DeepSeek R1 14B (Reasoning)", value = "deepseek-r1:14b" },
+]
+
+[[bootstrap.prompts]]
+id = "sccache_port"
+type = "input"
+title = "Port for sccache distributed compilation daemon:"
+default = "4284"
+when = "services:sccache"
+
+[[bootstrap.prompts]]
+id = "forgejo_port"
+type = "input"
+title = "Web port for Forgejo Git server:"
+default = "3084"
+when = "services:forgejo"
+
+[[bootstrap.prompts]]
+id = "registry_port"
+type = "input"
+title = "Port for LAN OCI container registry:"
+default = "5084"
+when = "services:registry"
+
+[[bootstrap.prompts]]
+id = "sites_port"
+type = "input"
+title = "Port for Project Website server:"
+default = "8084"
+when = "services:sites"
+
+[[bootstrap.prompts]]
+id = "web_port"
+type = "input"
+title = "Port for ws Web UI Dashboard:"
+default = "8484"
+when = "services:web"

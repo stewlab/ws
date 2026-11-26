@@ -1,0 +1,22 @@
+{
+    // ws-labwc taskbar: the point is minimized windows staying visible and
+    // clickable (click = focus / un-minimize), so "ignore-minimized" stays off.
+    "layer": "top",
+    "position": "top",
+    "height": 28,
+    "spacing": 0,
+    "modules-left": ["wlr/taskbar"],
+    "modules-right": ["clock"],
+    "wlr/taskbar": {
+        "icon-size": 16,
+        "show-app-icon": true,
+        "show-app-name": false,
+        "ignore-minimized": false,
+        "on-click": "activate",
+        "tooltip": true
+    },
+    "clock": {
+        "format": "{:%a %H:%M}",
+        "tooltip": false
+    }
+}

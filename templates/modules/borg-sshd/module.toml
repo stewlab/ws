@@ -1,0 +1,19 @@
+name = "borg-sshd"
+description = "SSH server for BorgBackup encrypted repositories"
+packages = ["openssh", "borg"]
+default_port = "2284"
+default_exposure = "localhost"
+data_paths = ["/srv/backups/borg"]
+
+[params]
+port = "2284"
+dir = "/srv/backups/borg"
+exposure = "localhost"
+
+[services.borg-sshd]
+description = "SSH server for Borg backup repositories"
+port = "{{port}}"
+protocol = "ssh"
+exposure = "{{exposure}}"
+data_paths = ["{{dir}}"]
+command = ["sh", "-c", "sudo ssh-keygen -A && sudo mkdir -p /run/sshd && sudo mkdir -p {{dir}} && sudo chown -R ${USER:-$(id -un)} {{dir}} && sudo usermod -p '*' ${USER:-$(id -un)} 2>/dev/null || true; mkdir -p $HOME/.ssh && chmod 700 $HOME/.ssh && if [ -f /workspace/.ws/authorized_keys ]; then cp /workspace/.ws/authorized_keys $HOME/.ssh/authorized_keys && chmod 600 $HOME/.ssh/authorized_keys; fi && exec sudo /usr/sbin/sshd -D -e -o ListenAddress={{bind_addr}} -p {{port}}"]

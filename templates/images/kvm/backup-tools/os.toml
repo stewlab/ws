@@ -1,0 +1,16 @@
+id = "backup-tools"
+name = "Backup Tools"
+description = "Minimal Alpine image carrying borg, borgmatic, and rclone for ws backup"
+base_image = "docker.io/library/alpine:3.22"
+package_manager = "apk"
+default_shell = "/bin/sh"
+default_terminal = ""
+gui_modes = ["none"]
+supports_nested = false
+arches = ["x86_64", "aarch64", "armv7", "riscv64", "ppc64le", "s390x"]
+
+[install]
+command = ["apk", "add", "--no-cache", "{packages}"]
+
+[upgrade]
+command = ["sh", "-c", "apk upgrade --no-cache"]

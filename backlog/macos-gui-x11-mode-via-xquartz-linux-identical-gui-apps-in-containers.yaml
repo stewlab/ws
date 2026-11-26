@@ -1,0 +1,29 @@
+hash: 9ef3ed51ba8531ca
+title: 'macOS GUI: x11 mode via XQuartz — Linux-identical GUI apps in containers'
+priority: high
+status: completed
+branch: feat/macos-x11-gui
+tags:
+- ws
+- gui
+- macos
+- x11
+- xquartz
+- release
+relations: []
+depends_on: null
+supersedes: null
+created: 2026-11-17 21:53
+updated: 2026-11-17 21:53
+completed: 2026-11-17
+problem: |-
+  Nested GUI modes (sway/labwc/cage/direct) need a HOST Wayland session, so macOS had no GUI story — docs said "stay gui_mode=none". User asked for Linux-identical GUI UX in containers on macOS.
+  Verified online facts baked into the design: gvproxy terminates container TCP on the Mac so XQuartz sees source 127.0.0.1 (xhost + 127.0.0.1 is deterministic; xhost has NO CIDR syntax); "Allow connections from network clients" + full XQuartz restart required; xhost grants are lost on every XQuartz restart; verify with lsof -i :6000.
+solution: |
+  New gui_mode "x11": unix-socket passthrough on Linux hosts, XQuartz over TCP on VM-backed hosts (DISPLAY=host.containers.internal:0 via the runtime module [gui] x11_display_host). Host-aware hints print when XQuartz is missing/dormant/unauthorized (detector: HasX11Socket/HasX11Display/X11Installed). docs/macos-gui.md covers setup, everyday use, troubleshooting, raw-podman and Apple-Containers appendices. Windows stays none. End-to-end verified: xeyes draws on the macOS desktop through the full ws path (liveness via ws exit code, not macOS pgrep).
+progress: |
+
+affected_files: []
+risks: |
+
+acceptance_criteria: []

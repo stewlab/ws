@@ -1,0 +1,42 @@
+hash: 8a25f347c09be612
+title: Beta UX polish + low findings — CLI styling, guidance, help parity, atomic writes
+priority: high
+status: backlog
+branch: feat/beta-ux-polish
+tags:
+- ws,ux,cli,colors,guidance,help,integration-campaign
+relations: []
+depends_on: null
+supersedes: null
+created: 2026-11-14 18:20
+updated: 2026-11-14 18:20
+problem: |-
+  UX audit (track G) + low findings (docs/integration-report-2026-11-14.md):
+  1. CLI print surface unstyled: 316 fmt.Print sites, only 6 files use lipgloss;
+     run/stop/task/logs emit 0 SGR (TUI is already styled at 786 SGR).
+  2. TUI [c] recreate bypasses the consent prompt entirely (CLI consent is
+     exemplary — extend the same gate).
+  3. Bare `ws` in an empty dir gives no "run ws init" callout; `ws logs` with no
+     container doesn't say "run ws run first"; run-before-init DOES (extend).
+  4. `start` duplicates all 22 run flags (several no-ops); --build vs --rebuild
+     redundant; TTY help template drops the Long intro (root.go:209).
+  5. Wizard: ~13 sequential questions, no simple/advanced split; "Eject" jargon.
+  6. TUI omits the Image row (name-derivation parity bug with CLI status).
+  7. Error-pattern gaps: volume/module "could not infer" trio lack the
+     value+valid-values+repair-command shape that unsupportedCapability
+     (runtime/ops.go:59-62) and confirmRecreate already use.
+  8. Drift hint says "run 'ws run' to apply" but plain run refuses — must say
+     --recreate (track A6).
+  9. init --force resets container_name to the template default (track A10).
+  10. config set strips header/comments; config show leaks in-memory fold
+      artifacts (track F7).
+  11. Non-atomic direct writes: run-state.json, token, config set, state.json,
+      deprecation store (config.toml itself IS tmp+rename, config.go:564-573).
+  12. runtime export writes 0644 for everything incl. scripts (A8).
+solution: |-
+  Phase 2 sprint (pre-beta): internal/ui lipgloss helpers (NO_COLOR + non-TTY
+  plain) rolled over the [ws]-prefixed print sites; guidance lines at the four
+  empty/error moments; TUI recreate goes through the same consent gate; help
+  template fix + start flag slimming; wizard simple/advanced split; rename the
+  remaining fixes into the same or sibling PRs. Full detail + PNG evidence:
+  docs/integration-reports/G.md, docs/screenshots/.

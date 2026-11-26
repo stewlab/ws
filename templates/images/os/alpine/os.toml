@@ -1,0 +1,18 @@
+id = "alpine"
+name = "Alpine Linux 3.20"
+description = "Musl-based image with a small footprint and fast cold starts"
+base_image = "docker.io/library/alpine:3.20"
+package_manager = "apk"
+default_shell = "/bin/sh"
+default_terminal = "kitty"
+# No labwc or waybar packages, and no setcap on newuidmap/
+# newgidmap — nested containers cannot work as packaged.
+gui_modes = ["sway", "cage", "direct", "none"]
+supports_nested = false
+arches = ["x86_64", "aarch64", "armv7", "riscv64", "x86", "ppc64le", "s390x"]
+
+[install]
+command = ["apk", "add", "{packages}"]
+
+[upgrade]
+command = ["sh", "-c", "sudo apk upgrade --no-cache"]

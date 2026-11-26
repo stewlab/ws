@@ -1,0 +1,4203 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark" data-design="obsidian-linear">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ws — Standalone Workspace &amp; Container Manager</title>
+  <style>
+    /* ==========================================================================
+       10 SELECTABLE ARCHITECTURAL DESIGNS (Each with Dark [default] & Light)
+       ========================================================================== */
+
+    /* 1. 3-COL LINEAR (Default) — Crisp Carbon & Sky-Cyan Precision (No purple tint) */
+    :root,
+    [data-design="obsidian-linear"][data-theme="dark"] {
+      --bg: #090b0e;
+      --bg-subtle: #0e1116;
+      --card-bg: #12161c;
+      --card-border: #212832;
+      --text: #d6dde6;
+      --text-muted: #8492a6;
+      --text-heading: #f8fafc;
+      --accent: #38bdf8;
+      --accent-hover: #7dd3fc;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --danger: #f43f5e;
+      --code-bg: #0a0d11;
+      --nav-active: rgba(56, 189, 248, 0.13);
+      --nav-active-border: #38bdf8;
+      --radius: 8px;
+      --radius-sm: 5px;
+      --shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-heading: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --header-bg: rgba(14, 17, 22, 0.88);
+      --body-grad: radial-gradient(ellipse 80% 35% at 50% -10%, rgba(56, 189, 248, 0.09), transparent);
+    }
+    [data-design="obsidian-linear"][data-theme="light"] {
+      --bg: #f8fafc;
+      --bg-subtle: #f1f5f9;
+      --card-bg: #ffffff;
+      --card-border: #e2e8f0;
+      --text: #334155;
+      --text-muted: #64748b;
+      --text-heading: #0f172a;
+      --accent: #0284c7;
+      --accent-hover: #0369a1;
+      --success: #059669;
+      --warning: #d97706;
+      --danger: #e11d48;
+      --code-bg: #f1f5f9;
+      --nav-active: rgba(2, 132, 199, 0.1);
+      --nav-active-border: #0284c7;
+      --radius: 8px;
+      --radius-sm: 5px;
+      --shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+      --header-bg: rgba(255, 255, 255, 0.92);
+      --body-grad: radial-gradient(ellipse 80% 35% at 50% -10%, rgba(2, 132, 199, 0.06), transparent);
+    }
+
+    /* 2. TUI PANES — Terminal Multiplexer Aesthetic, sharp 0px corners, 100% monospace */
+    [data-design="tokyo-tui"][data-theme="dark"] {
+      --bg: #0d0f17;
+      --bg-subtle: #131621;
+      --card-bg: #131621;
+      --card-border: #2c324a;
+      --text: #c0caf5;
+      --text-muted: #6a759b;
+      --text-heading: #eef2ff;
+      --accent: #7aa2f7;
+      --accent-hover: #89ddff;
+      --success: #9ece6a;
+      --warning: #e0af68;
+      --danger: #f7768e;
+      --code-bg: #090b10;
+      --nav-active: rgba(122, 162, 247, 0.16);
+      --nav-active-border: #7aa2f7;
+      --radius: 0px;
+      --radius-sm: 0px;
+      --shadow: none;
+      --font-sans: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --font-heading: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+      --header-bg: #0d0f17;
+      --body-grad: none;
+    }
+    [data-design="tokyo-tui"][data-theme="light"] {
+      --bg: #e4e6ed;
+      --bg-subtle: #eceef4;
+      --card-bg: #f5f6fa;
+      --card-border: #b8bdd0;
+      --text: #272c42;
+      --text-muted: #5a607a;
+      --text-heading: #121521;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --success: #2f7d32;
+      --warning: #b45309;
+      --danger: #e11d48;
+      --code-bg: #e9ebf2;
+      --nav-active: rgba(37, 99, 235, 0.12);
+      --nav-active-border: #2563eb;
+      --radius: 0px;
+      --radius-sm: 0px;
+      --shadow: none;
+      --font-sans: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --font-heading: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+      --header-bg: #f5f6fa;
+      --body-grad: none;
+    }
+
+    /* 3. LEFT RAIL — Desktop App Navigation Shell, Deep Midnight Fjords */
+    [data-design="nordic-slate"][data-theme="dark"] {
+      --bg: #0f141c;
+      --bg-subtle: #151c27;
+      --card-bg: #18202c;
+      --card-border: #283446;
+      --text: #dce4f0;
+      --text-muted: #8b9bb4;
+      --text-heading: #f4f7fb;
+      --accent: #67e8f9;
+      --accent-hover: #a5f3fc;
+      --success: #4ade80;
+      --warning: #fbbf24;
+      --danger: #f87171;
+      --code-bg: #0b0f16;
+      --nav-active: rgba(103, 232, 249, 0.13);
+      --nav-active-border: #67e8f9;
+      --radius: 10px;
+      --radius-sm: 6px;
+      --shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-heading: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+      --header-bg: rgba(21, 28, 39, 0.96);
+      --body-grad: linear-gradient(180deg, rgba(103, 232, 249, 0.05) 0%, transparent 300px);
+    }
+    [data-design="nordic-slate"][data-theme="light"] {
+      --bg: #f1f5f9;
+      --bg-subtle: #e2e8f0;
+      --card-bg: #ffffff;
+      --card-border: #cbd5e1;
+      --text: #1e293b;
+      --text-muted: #64748b;
+      --text-heading: #0f172a;
+      --accent: #0369a1;
+      --accent-hover: #075985;
+      --success: #15803d;
+      --warning: #b45309;
+      --danger: #be123c;
+      --code-bg: #f8fafc;
+      --nav-active: rgba(3, 105, 161, 0.1);
+      --nav-active-border: #0369a1;
+      --radius: 10px;
+      --radius-sm: 6px;
+      --shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+      --header-bg: rgba(255, 255, 255, 0.96);
+      --body-grad: none;
+    }
+
+    /* 4. RACK CONSOLE — Oxide / Teenage Engineering Hardware Rack */
+    [data-design="amber-phosphor"][data-theme="dark"] {
+      --bg: #0c0c0b;
+      --bg-subtle: #121210;
+      --card-bg: #161614;
+      --card-border: #2e2d29;
+      --text: #dedad0;
+      --text-muted: #8c887d;
+      --text-heading: #faf8f2;
+      --accent: #ff9e2c;
+      --accent-hover: #ffb457;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --code-bg: #080807;
+      --nav-active: rgba(255, 158, 44, 0.15);
+      --nav-active-border: #ff9e2c;
+      --radius: 4px;
+      --radius-sm: 2px;
+      --shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 4px 14px rgba(0, 0, 0, 0.4);
+      --font-sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-heading: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+      --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+      --header-bg: rgba(18, 18, 16, 0.94);
+      --body-grad: radial-gradient(rgba(255, 158, 44, 0.07) 1px, transparent 1px);
+    }
+    [data-design="amber-phosphor"][data-theme="light"] {
+      --bg: #efede6;
+      --bg-subtle: #e6e3da;
+      --card-bg: #faf9f5;
+      --card-border: #cfccb8;
+      --text: #262521;
+      --text-muted: #6e6b5e;
+      --text-heading: #11100e;
+      --accent: #d95f02;
+      --accent-hover: #b54d00;
+      --success: #15803d;
+      --warning: #b45309;
+      --danger: #b91c1c;
+      --code-bg: #e8e6de;
+      --nav-active: rgba(217, 95, 2, 0.12);
+      --nav-active-border: #d95f02;
+      --radius: 4px;
+      --radius-sm: 2px;
+      --shadow: 0 1px 3px rgba(0,0,0,0.06);
+      --font-sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-heading: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+      --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+      --header-bg: #f5f3ec;
+      --body-grad: none;
+    }
+
+    /* 5. BOOK READER — Warm Espresso Editorial Book Typography */
+    [data-design="gruvbox-editorial"][data-theme="dark"] {
+      --bg: #141312;
+      --bg-subtle: #1b1918;
+      --card-bg: #1f1d1b;
+      --card-border: #332f2c;
+      --text: #e6dfd5;
+      --text-muted: #9e9488;
+      --text-heading: #fbf7f0;
+      --accent: #f59e0b;
+      --accent-hover: #fbbf24;
+      --success: #84cc16;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --code-bg: #100f0e;
+      --nav-active: rgba(245, 158, 11, 0.15);
+      --nav-active-border: #f59e0b;
+      --radius: 8px;
+      --radius-sm: 5px;
+      --shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+      --font-sans: "Charter", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+      --font-heading: "Charter", "Iowan Old Style", Georgia, serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      --header-bg: rgba(27, 25, 24, 0.92);
+      --body-grad: none;
+    }
+    [data-design="gruvbox-editorial"][data-theme="light"] {
+      --bg: #f7f3eb;
+      --bg-subtle: #efe9dd;
+      --card-bg: #fffdf9;
+      --card-border: #ded6c6;
+      --text: #2c2623;
+      --text-muted: #6e655f;
+      --text-heading: #14110f;
+      --accent: #b45309;
+      --accent-hover: #92400e;
+      --success: #4d7c0f;
+      --warning: #b45309;
+      --danger: #b91c1c;
+      --code-bg: #f2ece1;
+      --nav-active: rgba(180, 83, 9, 0.11);
+      --nav-active-border: #b45309;
+      --radius: 8px;
+      --radius-sm: 5px;
+      --shadow: 0 2px 12px rgba(44, 38, 35, 0.05);
+      --font-sans: "Charter", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+      --font-heading: "Charter", "Iowan Old Style", Georgia, serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      --header-bg: rgba(255, 253, 249, 0.94);
+      --body-grad: none;
+    }
+
+    /* 6. RIGHT STUDIO — Floating Pill Header & Right-Docked Inspector Islands */
+    [data-design="catppuccin-studio"][data-theme="dark"] {
+      --bg: #0f0f17;
+      --bg-subtle: #161622;
+      --card-bg: #1a1b29;
+      --card-border: #2c2e45;
+      --text: #d9e0ee;
+      --text-muted: #939ab7;
+      --text-heading: #ffffff;
+      --accent: #c084fc;
+      --accent-hover: #d8b4fe;
+      --success: #4ade80;
+      --warning: #facc15;
+      --danger: #fb7185;
+      --code-bg: #11111b;
+      --nav-active: rgba(192, 132, 252, 0.15);
+      --nav-active-border: #c084fc;
+      --radius: 14px;
+      --radius-sm: 8px;
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-heading: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+      --header-bg: rgba(26, 27, 41, 0.88);
+      --body-grad: radial-gradient(circle at 80% 0%, rgba(192, 132, 252, 0.1), transparent 50%);
+    }
+    [data-design="catppuccin-studio"][data-theme="light"] {
+      --bg: #f3f4f8;
+      --bg-subtle: #e8eaf2;
+      --card-bg: #ffffff;
+      --card-border: #d5d8e6;
+      --text: #33374d;
+      --text-muted: #686d8a;
+      --text-heading: #151726;
+      --accent: #7c3aed;
+      --accent-hover: #6d28d9;
+      --success: #16a34a;
+      --warning: #d97706;
+      --danger: #e11d48;
+      --code-bg: #eef0f6;
+      --nav-active: rgba(124, 58, 237, 0.11);
+      --nav-active-border: #7c3aed;
+      --radius: 14px;
+      --radius-sm: 8px;
+      --shadow: 0 8px 24px rgba(21, 23, 38, 0.06);
+      --header-bg: rgba(255, 255, 255, 0.92);
+      --body-grad: radial-gradient(circle at 80% 0%, rgba(124, 58, 237, 0.06), transparent 50%);
+    }
+
+    /* 7. SWISS BLUEPRINT — Architectural Hairline Grid, Exposed Borders */
+    [data-design="swiss-grid"][data-theme="dark"] {
+      --bg: #070708;
+      --bg-subtle: #0d0d0f;
+      --card-bg: #101013;
+      --card-border: #2c2c34;
+      --text: #dcdce0;
+      --text-muted: #858590;
+      --text-heading: #ffffff;
+      --accent: #ff4400;
+      --accent-hover: #ff6633;
+      --success: #00e676;
+      --warning: #ffea00;
+      --danger: #ff1744;
+      --code-bg: #040405;
+      --nav-active: rgba(255, 68, 0, 0.15);
+      --nav-active-border: #ff4400;
+      --radius: 0px;
+      --radius-sm: 0px;
+      --shadow: none;
+      --font-sans: "Helvetica Neue", "Inter", Helvetica, Arial, sans-serif;
+      --font-heading: "Helvetica Neue", "Inter", Helvetica, Arial, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      --header-bg: #0a0a0c;
+      --body-grad: none;
+    }
+    [data-design="swiss-grid"][data-theme="light"] {
+      --bg: #f4f4f0;
+      --bg-subtle: #eaeae4;
+      --card-bg: #ffffff;
+      --card-border: #1a1a1a;
+      --text: #1a1a1a;
+      --text-muted: #595959;
+      --text-heading: #000000;
+      --accent: #ff3300;
+      --accent-hover: #cc2900;
+      --success: #008040;
+      --warning: #cc7a00;
+      --danger: #cc0000;
+      --code-bg: #eeeee8;
+      --nav-active: rgba(255, 51, 0, 0.12);
+      --nav-active-border: #ff3300;
+      --radius: 0px;
+      --radius-sm: 0px;
+      --shadow: none;
+      --font-sans: "Helvetica Neue", "Inter", Helvetica, Arial, sans-serif;
+      --font-heading: "Helvetica Neue", "Inter", Helvetica, Arial, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      --header-bg: #ffffff;
+      --body-grad: none;
+    }
+
+    /* 8. LAB SPLIT — True Deep Carbon Dark Workbench (Replaced ugly teal Solarized) */
+    [data-design="solarized-lab"][data-theme="dark"] {
+      --bg: #0a0c10;
+      --bg-subtle: #0f1218;
+      --card-bg: #141820;
+      --card-border: #252c3a;
+      --text: #d8dee9;
+      --text-muted: #8290a5;
+      --text-heading: #f8fafc;
+      --accent: #14b8a6;
+      --accent-hover: #2dd4bf;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --code-bg: #07090c;
+      --nav-active: rgba(20, 184, 166, 0.14);
+      --nav-active-border: #14b8a6;
+      --radius: 8px;
+      --radius-sm: 5px;
+      --shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-heading: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      --header-bg: rgba(15, 18, 24, 0.92);
+      --body-grad: radial-gradient(ellipse 70% 30% at 20% 0%, rgba(20, 184, 166, 0.08), transparent);
+    }
+    [data-design="solarized-lab"][data-theme="light"] {
+      --bg: #f4f6f8;
+      --bg-subtle: #eaeef2;
+      --card-bg: #ffffff;
+      --card-border: #d0d7de;
+      --text: #24292f;
+      --text-muted: #57606a;
+      --text-heading: #0d1117;
+      --accent: #0d9488;
+      --accent-hover: #0f766e;
+      --success: #1a7f37;
+      --warning: #9a6700;
+      --danger: #cf222e;
+      --code-bg: #f6f8fa;
+      --nav-active: rgba(13, 148, 136, 0.11);
+      --nav-active-border: #0d9488;
+      --radius: 8px;
+      --radius-sm: 5px;
+      --shadow: 0 2px 10px rgba(13, 17, 23, 0.04);
+      --header-bg: rgba(255, 255, 255, 0.94);
+      --body-grad: none;
+    }
+
+    /* 9. BOTTOM HUD — True Bottom-Docked Command Bar in Deep Titanium & Electric Blue */
+    [data-design="cyber-emerald"][data-theme="dark"] {
+      --bg: #08090c;
+      --bg-subtle: #0d1016;
+      --card-bg: #12151d;
+      --card-border: #232938;
+      --text: #dce2ec;
+      --text-muted: #8490a5;
+      --text-heading: #f8fafc;
+      --accent: #3b82f6;
+      --accent-hover: #60a5fa;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --danger: #f43f5e;
+      --code-bg: #06070a;
+      --nav-active: rgba(59, 130, 246, 0.16);
+      --nav-active-border: #3b82f6;
+      --radius: 10px;
+      --radius-sm: 6px;
+      --shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-heading: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      --header-bg: rgba(14, 17, 24, 0.92);
+      --body-grad: radial-gradient(ellipse 70% 35% at 50% 100%, rgba(59, 130, 246, 0.12), transparent);
+    }
+    [data-design="cyber-emerald"][data-theme="light"] {
+      --bg: #f1f5f9;
+      --bg-subtle: #e2e8f0;
+      --card-bg: #ffffff;
+      --card-border: #cbd5e1;
+      --text: #1e293b;
+      --text-muted: #64748b;
+      --text-heading: #0f172a;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --success: #059669;
+      --warning: #d97706;
+      --danger: #e11d48;
+      --code-bg: #f8fafc;
+      --nav-active: rgba(37, 99, 235, 0.11);
+      --nav-active-border: #2563eb;
+      --radius: 10px;
+      --radius-sm: 6px;
+      --shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+      --header-bg: rgba(255, 255, 255, 0.92);
+      --body-grad: none;
+    }
+
+    /* 10. ZEN GALLERY — Rosé Pine Minimalist Gallery with Floating Pill Bar + Right TOC */
+    [data-design="rose-pine"][data-theme="dark"] {
+      --bg: #12111a;
+      --bg-subtle: #181622;
+      --card-bg: #1c1a27;
+      --card-border: #2b273c;
+      --text: #e0def4;
+      --text-muted: #908caa;
+      --text-heading: #ffffff;
+      --accent: #ebbcba;
+      --accent-hover: #f6c177;
+      --success: #9ccfd8;
+      --warning: #f6c177;
+      --danger: #eb6f92;
+      --code-bg: #0d0c13;
+      --nav-active: rgba(235, 188, 186, 0.15);
+      --nav-active-border: #ebbcba;
+      --radius: 14px;
+      --radius-sm: 8px;
+      --shadow: 0 8px 28px rgba(0, 0, 0, 0.4);
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-heading: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+      --header-bg: rgba(24, 22, 34, 0.88);
+      --body-grad: radial-gradient(circle at 20% 0%, rgba(235, 188, 186, 0.08), transparent 45%);
+    }
+    [data-design="rose-pine"][data-theme="light"] {
+      --bg: #faf4ed;
+      --bg-subtle: #f2e9e1;
+      --card-bg: #fffaf3;
+      --card-border: #dfdad9;
+      --text: #575279;
+      --text-muted: #797593;
+      --text-heading: #286983;
+      --accent: #d7827e;
+      --accent-hover: #b4637a;
+      --success: #286983;
+      --warning: #ea9d34;
+      --danger: #b4637a;
+      --code-bg: #f2e9e1;
+      --nav-active: rgba(215, 130, 126, 0.14);
+      --nav-active-border: #d7827e;
+      --radius: 14px;
+      --radius-sm: 8px;
+      --shadow: 0 3px 12px rgba(87, 82, 121, 0.06);
+      --header-bg: rgba(255, 250, 243, 0.92);
+      --body-grad: none;
+    }
+
+    /* ==========================================================================
+       BASE & STRUCTURAL STYLES
+       ========================================================================== */
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background-color: var(--bg);
+      background-image: var(--body-grad);
+      background-attachment: fixed;
+      color: var(--text);
+      font-family: var(--font-sans);
+      line-height: 1.6;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+    [data-design="amber-phosphor"][data-theme="dark"] body {
+      background-size: 20px 20px;
+    }
+
+    header {
+      background: var(--header-bg);
+      border-bottom: 1px solid var(--card-border);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      backdrop-filter: blur(12px);
+    }
+
+    .header-container {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 0.65rem 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      text-decoration: none;
+      color: var(--text-heading);
+      font-family: var(--font-heading);
+      font-weight: 700;
+      font-size: 1.2rem;
+      letter-spacing: -0.02em;
+    }
+    .brand-mark {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: var(--radius-sm);
+      background: var(--nav-active);
+      border: 1px solid var(--nav-active-border);
+      color: var(--accent);
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      font-weight: 700;
+    }
+    .brand-badge {
+      font-size: 0.72rem;
+      font-family: var(--font-mono);
+      font-weight: 500;
+      padding: 0.12rem 0.5rem;
+      background: var(--bg-subtle);
+      border: 1px solid var(--card-border);
+      color: var(--text-muted);
+      border-radius: var(--radius-sm);
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+      flex-wrap: wrap;
+    }
+
+    /* Persistent Header Target Context Pill */
+    .target-context-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      background: var(--code-bg);
+      border: 1px solid var(--card-border);
+      padding: 0.22rem 0.65rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-family: var(--font-mono);
+      color: var(--text);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+      white-space: nowrap;
+    }
+    .target-pill-segment {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.28rem;
+    }
+    .target-pill-ws {
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .target-pill-cnt {
+      color: var(--text-heading);
+      font-weight: 700;
+    }
+    .target-pill-sep {
+      color: var(--text-muted);
+      opacity: 0.55;
+      font-size: 0.72rem;
+    }
+    .target-pill-meta {
+      color: var(--text-muted);
+      font-size: 0.72rem;
+    }
+    .target-pill-badge {
+      font-size: 0.65rem !important;
+      padding: 0.08rem 0.4rem !important;
+      margin-left: 0.2rem;
+    }
+
+    /* Tab Context Ribbon (Config, Terminal, Logs) */
+    .target-context-ribbon {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-left: 4px solid var(--accent);
+      border-radius: var(--radius-sm);
+      padding: 0.55rem 0.9rem;
+      margin-bottom: 1.25rem;
+      font-size: 0.84rem;
+      color: var(--text);
+      box-shadow: var(--shadow);
+    }
+    .target-ribbon-left {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      flex-wrap: wrap;
+    }
+    .target-ribbon-tag {
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      background: var(--nav-active);
+      color: var(--accent);
+      padding: 0.15rem 0.5rem;
+      border-radius: 4px;
+      border: 1px solid var(--nav-active-border);
+    }
+    .target-ribbon-sep {
+      color: var(--text-muted);
+      opacity: 0.5;
+    }
+
+    /* Dashboard Hero Target Banner */
+    .target-hero-banner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 1.25rem;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-left: 5px solid var(--accent);
+      border-radius: var(--radius);
+      padding: 1.15rem 1.4rem;
+      margin-bottom: 1.5rem;
+      box-shadow: var(--shadow);
+    }
+    .target-hero-kicker {
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--accent);
+      margin-bottom: 0.35rem;
+    }
+    .target-hero-heading {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      flex-wrap: wrap;
+      margin-bottom: 0.5rem;
+    }
+    .target-hero-name {
+      font-size: 1.45rem;
+      font-weight: 800;
+      color: var(--text-heading);
+      font-family: var(--font-heading);
+    }
+    .target-hero-details {
+      display: flex;
+      align-items: center;
+      gap: 1.15rem;
+      flex-wrap: wrap;
+      font-size: 0.84rem;
+      color: var(--text-muted);
+    }
+    .target-detail-item strong {
+      color: var(--text);
+    }
+    .target-hero-right {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+    }
+
+    .docs-target-indicator {
+      font-size: 0.76rem;
+      font-family: var(--font-mono);
+      color: var(--accent);
+      background: var(--code-bg);
+      padding: 0.25rem 0.5rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--card-border);
+      margin-bottom: 0.65rem;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    @media (max-width: 768px) {
+      .target-pill-meta, .target-pill-sep:last-of-type {
+        display: none;
+      }
+    }
+
+    .nav-tabs {
+      display: flex;
+      gap: 0.35rem;
+      list-style: none;
+    }
+    .nav-tab-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-muted);
+      padding: 0.38rem 0.85rem;
+      border-radius: var(--radius-sm);
+      font-size: 0.86rem;
+      font-family: var(--font-sans);
+      cursor: pointer;
+      font-weight: 500;
+      transition: all 0.15s ease;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+    .nav-tab-btn:hover {
+      color: var(--text-heading);
+      background: var(--bg-subtle);
+    }
+    .nav-tab-btn.active {
+      color: var(--accent);
+      background: var(--nav-active);
+      border-color: var(--nav-active-border);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      position: relative;
+    }
+    .control-select, .theme-toggle, .btn-sm {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      color: var(--text);
+      padding: 0.34rem 0.65rem;
+      border-radius: var(--radius-sm);
+      font-size: 0.8rem;
+      font-family: var(--font-sans);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .control-select:hover, .theme-toggle:hover, .btn-sm:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .btn-icon {
+      padding: 0.34rem 0.5rem;
+      font-family: var(--font-mono);
+    }
+
+    /* Compact Appearance Popover Menu (Hidden until clicked) */
+    .appearance-menu {
+      position: relative;
+    }
+    .appearance-menu > summary {
+      list-style: none;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      color: var(--text-muted);
+      padding: 0.32rem 0.6rem;
+      border-radius: var(--radius-sm);
+      font-size: 0.78rem;
+      font-family: var(--font-sans);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      user-select: none;
+      transition: all 0.15s ease;
+    }
+    .appearance-menu > summary::-webkit-details-marker { display: none; }
+    .appearance-menu > summary:hover,
+    .appearance-menu[open] > summary {
+      border-color: var(--accent);
+      color: var(--text-heading);
+    }
+    .appearance-popover {
+      position: absolute;
+      top: calc(100% + 0.45rem);
+      right: 0;
+      width: 280px;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius);
+      padding: 0.85rem;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+      z-index: 300;
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+    }
+    [data-design="nordic-slate"] .appearance-popover {
+      top: auto;
+      bottom: calc(100% + 0.45rem);
+      left: 0;
+      right: auto;
+      width: 230px;
+    }
+    .appearance-row {
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+    }
+    .appearance-label {
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    /* Main Content Container */
+    main {
+      flex: 1;
+      max-width: 1440px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 1.5rem;
+    }
+
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+
+    /* Docs View Layout */
+    .docs-layout {
+      display: grid;
+      grid-template-columns: 240px minmax(0, 1fr) 230px;
+      gap: 1.5rem;
+      align-items: start;
+      width: 100%;
+    }
+    @media (max-width: 1120px) {
+      .docs-layout { grid-template-columns: 220px minmax(0, 1fr); }
+      .docs-toc { display: none; }
+    }
+    @media (max-width: 768px) {
+      .docs-layout { grid-template-columns: minmax(0, 1fr); }
+      .docs-sidebar {
+        position: sticky;
+        top: 3.75rem;
+        z-index: 95;
+        max-height: none;
+      }
+    }
+
+    .docs-sidebar {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius);
+      padding: 1rem;
+      position: sticky;
+      top: 4.75rem;
+      max-height: calc(100vh - 6rem);
+      overflow-y: auto;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+      box-shadow: var(--shadow);
+      min-width: 0;
+    }
+    .docs-sidebar::-webkit-scrollbar { display: none; }
+    .sidebar-section-label {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--text-muted);
+      font-weight: 600;
+      margin: 0.25rem 0 0.5rem 0.35rem;
+    }
+    .search-input {
+      width: 100%;
+      padding: 0.42rem 0.65rem;
+      background: var(--bg);
+      border: 1px solid var(--card-border);
+      color: var(--text);
+      border-radius: var(--radius-sm);
+      font-size: 0.82rem;
+      font-family: var(--font-sans);
+      margin-bottom: 0.75rem;
+    }
+    .search-input:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+    .docs-file-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+    }
+    .docs-file-item {
+      list-style: none;
+    }
+    .docs-file-item button {
+      width: 100%;
+      text-align: left;
+      padding: 0.45rem 0.65rem;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: var(--radius-sm);
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 0.83rem;
+      font-family: var(--font-mono);
+      transition: all 0.12s;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .docs-file-item button:hover {
+      color: var(--text-heading);
+      background: var(--bg-subtle);
+    }
+    .docs-file-item button.active {
+      color: var(--accent);
+      background: var(--nav-active);
+      border-color: var(--nav-active-border);
+      font-weight: 600;
+    }
+
+    /* Collapsible Submenus & Folder Tree */
+    .docs-folder-item {
+      list-style: none;
+    }
+    .docs-folder {
+      border-radius: var(--radius-sm);
+      margin: 0.15rem 0;
+    }
+    .docs-folder-summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.45rem;
+      padding: 0.42rem 0.65rem;
+      border-radius: var(--radius-sm);
+      font-size: 0.8rem;
+      font-family: var(--font-mono);
+      color: var(--text-muted);
+      cursor: pointer;
+      user-select: none;
+      transition: all 0.12s ease;
+      list-style: none;
+    }
+    .docs-folder-summary::-webkit-details-marker { display: none; }
+    .docs-folder-summary:hover {
+      color: var(--text-heading);
+      background: var(--bg-subtle);
+    }
+    .docs-folder.has-active > .docs-folder-summary {
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .folder-main {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .folder-icon { font-size: 0.85em; flex-shrink: 0; }
+    .folder-title { font-weight: 500; }
+    .folder-active-pill {
+      font-size: 0.74rem;
+      opacity: 0.85;
+      font-weight: normal;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .folder-meta {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.32rem;
+      flex-shrink: 0;
+    }
+    .folder-count {
+      font-size: 0.68rem;
+      background: var(--code-bg);
+      border: 1px solid var(--card-border);
+      color: var(--text-muted);
+      padding: 0.05rem 0.32rem;
+      border-radius: 10px;
+    }
+    .folder-caret {
+      font-size: 0.72rem;
+      transition: transform 0.15s ease;
+      display: inline-block;
+    }
+    .docs-folder:not([open]) .folder-caret {
+      transform: rotate(-90deg);
+    }
+    .docs-folder-children {
+      list-style: none;
+      margin: 0.2rem 0 0.35rem 0.65rem;
+      padding-left: 0.65rem;
+      border-left: 1.5px solid var(--card-border);
+      display: flex;
+      flex-direction: column;
+      gap: 0.15rem;
+    }
+    .docs-folder-children .docs-file-item button {
+      padding: 0.35rem 0.55rem;
+      font-size: 0.78rem;
+    }
+
+    .docs-body {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius);
+      padding: 1.5rem 1.85rem;
+      min-height: 540px;
+      min-width: 0;
+      max-width: 100%;
+      overflow-x: hidden;
+      overflow-wrap: break-word;
+      box-shadow: var(--shadow);
+    }
+
+    .docs-toc {
+      position: sticky;
+      top: 4.75rem;
+      padding-left: 0.25rem;
+      font-size: 0.82rem;
+      max-height: calc(100vh - 6rem);
+      overflow-y: auto;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+      min-width: 0;
+    }
+    .docs-toc::-webkit-scrollbar { display: none; }
+    .docs-toc h4 {
+      color: var(--text-muted);
+      text-transform: uppercase;
+      font-size: 0.72rem;
+      letter-spacing: 0.06em;
+      margin-bottom: 0.65rem;
+    }
+    .docs-toc ul {
+      list-style: none;
+      border-left: 1px solid var(--card-border);
+      padding-left: 0.75rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.38rem;
+    }
+    .docs-toc a {
+      color: var(--text-muted);
+      text-decoration: none;
+      transition: color 0.15s;
+      display: block;
+      line-height: 1.35;
+    }
+    .docs-toc a:hover { color: var(--accent); }
+
+    /* Markdown Content Styling */
+    .markdown-content h1, .markdown-content h2, .markdown-content h3, .markdown-content h4 {
+      color: var(--text-heading);
+      font-family: var(--font-heading);
+      margin-top: 1.65rem;
+      margin-bottom: 0.75rem;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+    }
+    .markdown-content h1:first-child { margin-top: 0; }
+    .markdown-content h1 {
+      font-size: 1.75rem;
+      border-bottom: 1px solid var(--card-border);
+      padding-bottom: 0.45rem;
+    }
+    .markdown-content h2 {
+      font-size: 1.35rem;
+      border-bottom: 1px solid var(--card-border);
+      padding-bottom: 0.3rem;
+    }
+    .markdown-content h3 { font-size: 1.1rem; }
+    .markdown-content p { margin-bottom: 0.95rem; }
+    .markdown-content a { color: var(--accent); text-decoration: none; }
+    .markdown-content a:hover { text-decoration: underline; }
+    .markdown-content ul, .markdown-content ol { margin-left: 1.5rem; margin-bottom: 1rem; }
+    .markdown-content li { margin-bottom: 0.28rem; }
+    .markdown-content hr {
+      border: none;
+      border-top: 1px solid var(--card-border);
+      margin: 1.75rem 0;
+    }
+    .markdown-content code:not(pre code) {
+      background: var(--code-bg);
+      border: 1px solid var(--card-border);
+      padding: 0.12rem 0.38rem;
+      border-radius: var(--radius-sm);
+      font-family: var(--font-mono);
+      font-size: 0.85em;
+      color: var(--accent);
+    }
+    .markdown-content pre {
+      background: var(--code-bg);
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius-sm);
+      padding: 0.9rem 4rem 0.9rem 1.1rem;
+      max-width: 100%;
+      overflow-x: auto;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+      margin-bottom: 1.15rem;
+      position: relative;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .markdown-content pre::-webkit-scrollbar { display: none; }
+    .markdown-content pre code {
+      font-family: var(--font-mono);
+      font-size: 0.83rem;
+      color: var(--text);
+      line-height: 1.55;
+    }
+    .code-copy-btn {
+      position: absolute;
+      top: 0.5rem;
+      right: 0.5rem;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      color: var(--text-muted);
+      padding: 0.2rem 0.5rem;
+      border-radius: var(--radius-sm);
+      font-size: 0.72rem;
+      font-family: var(--font-mono);
+      cursor: pointer;
+    }
+    .code-copy-btn:hover { color: var(--accent); border-color: var(--accent); }
+
+    .markdown-content table {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      overflow-x: auto;
+      border-collapse: collapse;
+      margin-bottom: 1.25rem;
+      font-size: 0.85rem;
+    }
+    .markdown-content th, .markdown-content td {
+      border: 1px solid var(--card-border);
+      padding: 0.5rem 0.75rem;
+      text-align: left;
+      vertical-align: top;
+    }
+    .markdown-content th {
+      background: var(--bg-subtle);
+      color: var(--text-heading);
+      font-weight: 600;
+    }
+    .markdown-content blockquote {
+      border-left: 3px solid var(--accent);
+      padding: 0.5rem 1rem;
+      margin-bottom: 1rem;
+      background: var(--code-bg);
+      border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    }
+
+    /* GFM Alerts */
+    .gfm-alert {
+      padding: 0.85rem 1.15rem;
+      border-radius: var(--radius-sm);
+      margin-bottom: 1.15rem;
+      border-left: 4px solid;
+      background: var(--code-bg);
+    }
+    .gfm-alert-title {
+      font-weight: 600;
+      margin-bottom: 0.3rem;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.9rem;
+    }
+    .gfm-alert.note { border-color: var(--accent); }
+    .gfm-alert.note .gfm-alert-title { color: var(--accent); }
+    .gfm-alert.tip { border-color: var(--success); }
+    .gfm-alert.tip .gfm-alert-title { color: var(--success); }
+    .gfm-alert.important { border-color: #a371f7; }
+    .gfm-alert.important .gfm-alert-title { color: #a371f7; }
+    .gfm-alert.warning { border-color: var(--warning); }
+    .gfm-alert.warning .gfm-alert-title { color: var(--warning); }
+    .gfm-alert.caution { border-color: var(--danger); }
+    .gfm-alert.caution .gfm-alert-title { color: var(--danger); }
+
+    /* Dashboard & Grid Cards */
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 1.25rem; margin-bottom: 1.25rem; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 1.25rem; margin-bottom: 1.25rem; }
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius);
+      padding: 1.25rem;
+      box-shadow: var(--shadow);
+    }
+    .card-title {
+      font-size: 0.95rem;
+      font-weight: 600;
+      font-family: var(--font-heading);
+      color: var(--text-heading);
+      margin-bottom: 0.75rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .kv-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 0.32rem 0;
+      border-bottom: 1px solid var(--card-border);
+      font-size: 0.84rem;
+    }
+    .kv-row:last-child { border-bottom: none; }
+    .kv-key { color: var(--text-muted); }
+    .kv-val { color: var(--text-heading); font-family: var(--font-mono); font-size: 0.82rem; }
+
+    .badge {
+      display: inline-block;
+      padding: 0.12rem 0.5rem;
+      border-radius: var(--radius-sm);
+      font-size: 0.73rem;
+      font-weight: 600;
+      font-family: var(--font-mono);
+    }
+    .badge-ok { background: rgba(46, 204, 113, 0.12); color: var(--success); border: 1px solid var(--success); }
+    .badge-warn { background: rgba(245, 166, 35, 0.12); color: var(--warning); border: 1px solid var(--warning); }
+    .badge-danger { background: rgba(229, 72, 77, 0.12); color: var(--danger); border: 1px solid var(--danger); }
+    .badge-info { background: var(--nav-active); color: var(--accent); border: 1px solid var(--nav-active-border); }
+
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 0.35rem;
+    }
+    .data-table th, .data-table td {
+      padding: 0.55rem 0.75rem;
+      border-bottom: 1px solid var(--card-border);
+      font-size: 0.85rem;
+      text-align: left;
+    }
+    .data-table th {
+      color: var(--text-muted);
+      font-weight: 600;
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .port-num {
+      font-family: var(--font-mono);
+      font-weight: 600;
+      color: var(--accent);
+    }
+
+    /* Config Builder Controls */
+    .module-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.5rem 0.65rem;
+      background: var(--bg-subtle);
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius-sm);
+    }
+    .port-input {
+      width: 82px;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      color: var(--text-heading);
+      padding: 0.25rem 0.45rem;
+      border-radius: var(--radius-sm);
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      text-align: right;
+    }
+
+    /* Application log viewer */
+    .log-toolbar { display: flex; flex-wrap: wrap; gap: 0.45rem; align-items: center; }
+    .log-live { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.8rem; color: var(--text-muted); cursor: pointer; }
+    .log-view {
+      background: #07080a;
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius);
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      line-height: 1.5;
+      height: clamp(360px, calc(100vh - 300px), 900px);
+      overflow: auto;
+      padding: 0.6rem 0.9rem;
+      color: #d6dde6;
+      outline: none;
+    }
+    .log-row { display: flex; gap: 0.7rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .log-row .t { color: #6b7686; flex: none; }
+    .log-row .l { flex: none; width: 3.6em; font-weight: 700; }
+    .log-row .s { flex: none; width: 2.6em; color: #8fa1b8; }
+    .log-row .m { flex: 1; min-width: 0; }
+    .log-DEBUG .l { color: #6b7686; }
+    .log-INFO .l { color: #10b981; }
+    .log-WARN .l { color: #f59e0b; }
+    .log-ERROR .l, .log-ERROR .m { color: #f43f5e; }
+    .log-empty { color: #6b7686; }
+    .log-status { margin-top: 0.4rem; font-size: 0.76rem; color: var(--text-muted); }
+    @media (max-width: 640px) { .log-row .t { display: none; } }
+
+    /* Terminal Sandbox */
+    .term-window {
+      background: #07080a;
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      font-family: var(--font-mono);
+      font-size: 0.84rem;
+      margin-bottom: 1.5rem;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+    }
+    .term-header {
+      background: #101216;
+      padding: 0.5rem 1rem;
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      border-bottom: 1px solid #1e2229;
+    }
+    .term-dot { width: 10px; height: 10px; border-radius: 50%; }
+    .term-body {
+      padding: 0.85rem 1.15rem;
+      color: #e6edf3;
+      height: clamp(420px, calc(100vh - 340px), 840px);
+      min-height: 280px;
+      resize: vertical;
+      overflow-y: auto;
+      overflow-x: hidden;
+      white-space: pre;
+      line-height: 1.38;
+      scrollbar-width: thin;
+      scrollbar-color: #2c333e transparent;
+    }
+    .term-body.alt-screen {
+      overflow-y: hidden;
+    }
+    .term-body::-webkit-scrollbar { width: 6px; height: 6px; }
+    .term-body::-webkit-scrollbar-track { background: transparent; }
+    .term-body::-webkit-scrollbar-thumb { background: #2c333e; border-radius: 3px; }
+    .term-input-line {
+      display: flex;
+      gap: 0.5rem;
+      padding: 0.5rem 1.15rem 0.9rem;
+      background: #07080a;
+      border-top: 1px solid #161920;
+    }
+    .term-input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      color: var(--accent);
+      font-family: var(--font-mono);
+      font-size: 0.84rem;
+      outline: none;
+    }
+
+    footer {
+      border-top: 1px solid var(--card-border);
+      background: var(--card-bg);
+      padding: 1.15rem 1.5rem;
+      text-align: center;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      margin-top: auto;
+    }
+
+    /* ==========================================================================
+       10 DISTINCT STRUCTURAL LAYOUT ARCHITECTURES
+       Each design transforms the actual page layout, navigation placement,
+       sidebar/TOC position, and spatial hierarchy across all screen sizes.
+       ========================================================================== */
+
+    /* 1. 3-COL LINEAR (obsidian-linear): Classic 3-Column Sticky Header Layout
+          [Top Sticky Bar] -> [Left File Sidebar (240px) | Center Doc | Right Sticky TOC (230px)] */
+    [data-design="obsidian-linear"] .docs-body {
+      border-top: 2px solid var(--accent);
+    }
+
+    /* 2. TUI PANES (tokyo-tui): Full-Bleed Multiplexer Split-Pane Layout + Bottom Status Bar
+          Edge-to-edge zero-gap split panes with terminal title bars and bottom tmux/nvim status bar */
+    [data-design="tokyo-tui"] main {
+      max-width: 100%;
+      padding: 0;
+      margin-bottom: 30px;
+    }
+    [data-design="tokyo-tui"] #tab-dashboard,
+    [data-design="tokyo-tui"] #tab-config,
+    [data-design="tokyo-tui"] #tab-wasm {
+      padding: 1.5rem;
+      max-width: 1560px;
+      margin: 0 auto;
+    }
+    [data-design="tokyo-tui"] .header-container,
+    [data-design="tokyo-tui"] .design-bar-inner {
+      max-width: 100%;
+      padding-left: 1rem;
+      padding-right: 1rem;
+    }
+    @media (min-width: 1121px) {
+      [data-design="tokyo-tui"] .docs-layout {
+        grid-template-columns: 250px minmax(0, 1fr) 260px;
+        gap: 0;
+        min-height: calc(100vh - 110px);
+      }
+      [data-design="tokyo-tui"] .docs-sidebar,
+      [data-design="tokyo-tui"] .docs-body,
+      [data-design="tokyo-tui"] .docs-toc {
+        border-radius: 0;
+        border-top: none;
+        border-bottom: none;
+        min-height: calc(100vh - 110px);
+      }
+      [data-design="tokyo-tui"] .docs-sidebar {
+        border-left: none;
+        border-right: 1px solid var(--card-border);
+        top: 3.1rem;
+      }
+      [data-design="tokyo-tui"] .docs-body {
+        border: none;
+        padding: 1.75rem 2.5rem;
+      }
+      [data-design="tokyo-tui"] .docs-toc {
+        background: var(--bg-subtle);
+        border-left: 1px solid var(--card-border);
+        padding: 1rem 1.25rem;
+        top: 3.1rem;
+      }
+    }
+    @media (max-width: 1120px) {
+      [data-design="tokyo-tui"] #tab-docs {
+        padding: 1rem;
+      }
+    }
+    [data-design="tokyo-tui"] .docs-sidebar::before {
+      content: "┌─ [1]EXPLORER ─────────┐";
+      display: block;
+      color: var(--accent);
+      font-size: 0.72rem;
+      margin-bottom: 0.55rem;
+      font-family: var(--font-mono);
+    }
+    [data-design="tokyo-tui"] .docs-toc::before {
+      content: "┌─ [3]OUTLINE ──────────┐";
+      display: block;
+      color: var(--accent);
+      font-size: 0.72rem;
+      margin-bottom: 0.55rem;
+      font-family: var(--font-mono);
+    }
+    [data-design="tokyo-tui"] footer {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      padding: 0.25rem 1rem;
+      background: var(--accent);
+      color: #090b10;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 0.75rem;
+      text-align: left;
+      z-index: 200;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    [data-design="tokyo-tui"] footer p {
+      color: #090b10;
+      margin: 0;
+    }
+    [data-design="tokyo-tui"] footer::after {
+      content: "NORMAL │ UTF-8 │ ws-tui │ 100% ☰";
+    }
+
+      /* 3. LEFT RAIL (nordic-slate): Left Vertical App Sidebar Shell (Desktop App Layout)
+            Header + Navigation + Theme Controls docked as a fixed 260px left vertical rail;
+            Main content stretches across the right canvas with a sticky top Document legend bar + floating card TOC. */
+    @media (min-width: 980px) {
+      [data-design="nordic-slate"] body {
+        padding-left: 260px;
+      }
+      [data-design="nordic-slate"] header {
+        position: fixed;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        width: 260px;
+        border-bottom: none;
+        border-right: 1px solid var(--card-border);
+        padding: 1.35rem 1rem;
+        display: flex;
+        flex-direction: column;
+        z-index: 150;
+      }
+      [data-design="nordic-slate"] .header-container {
+        flex-direction: column;
+        align-items: stretch;
+        justify-content: flex-start;
+        padding: 0;
+        height: 100%;
+        gap: 1.5rem;
+      }
+      [data-design="nordic-slate"] .brand-group {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.65rem;
+        width: 100%;
+      }
+      [data-design="nordic-slate"] .target-context-pill {
+        flex-direction: column;
+        align-items: flex-start;
+        border-radius: var(--radius-sm);
+        padding: 0.5rem 0.65rem;
+        gap: 0.35rem;
+        white-space: normal;
+      }
+      [data-design="nordic-slate"] .target-pill-sep {
+        display: none;
+      }
+      [data-design="nordic-slate"] .nav-tabs {
+        flex-direction: column;
+        gap: 0.4rem;
+      }
+      [data-design="nordic-slate"] .nav-tab-btn {
+        width: 100%;
+        justify-content: flex-start;
+        padding: 0.6rem 0.85rem;
+      }
+      [data-design="nordic-slate"] .header-actions {
+        margin-top: auto;
+        flex-wrap: wrap;
+      }
+      [data-design="nordic-slate"] #designSelect {
+        width: 100%;
+        order: -1;
+      }
+      [data-design="nordic-slate"] .docs-layout {
+        grid-template-columns: minmax(0, 1fr) 240px;
+      }
+      [data-design="nordic-slate"] .docs-sidebar {
+        grid-column: 1 / -1;
+        position: sticky;
+        top: 0.75rem;
+        z-index: 95;
+        display: flex;
+        align-items: center;
+        justify-content: flex-start;
+        gap: 0.75rem;
+        padding: 0.45rem 0.85rem;
+        max-height: none;
+        overflow: visible;
+        flex-wrap: wrap;
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+      }
+      [data-design="nordic-slate"] .sidebar-section-label { margin: 0; }
+      [data-design="nordic-slate"] .docs-target-indicator { margin: 0; }
+      [data-design="nordic-slate"] .search-input { width: 180px; margin: 0 0 0 auto; order: 10; flex-shrink: 0; }
+      [data-design="nordic-slate"] .docs-file-list { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
+      [data-design="nordic-slate"] .docs-file-item button { width: auto; padding: 0.32rem 0.65rem; }
+      [data-design="nordic-slate"] .docs-toc {
+        top: 4.5rem;
+        max-height: calc(100vh - 5.5rem);
+        background: var(--card-bg);
+        border: 1px solid var(--card-border);
+        border-radius: var(--radius);
+        padding: 0.85rem 1rem;
+        box-shadow: var(--shadow);
+      }
+      [data-design="nordic-slate"] .docs-body {
+        padding: 1.5rem 1.85rem;
+      }
+    }
+
+    /* 4. RACK CONSOLE (amber-phosphor): Top Sticky Tape Selector + 2-Column Hardware Rack Layout
+          Document file selector stays pinned as a sticky horizontal cassette/tape bar across the top;
+          Main readout on the left, boxed hardware rack telemetry/TOC on the right. */
+    @media (min-width: 980px) {
+      [data-design="amber-phosphor"] .docs-layout {
+        grid-template-columns: minmax(0, 1fr) 260px;
+        gap: 1.25rem;
+      }
+    }
+    [data-design="amber-phosphor"] .docs-sidebar {
+      grid-column: 1 / -1;
+      position: sticky;
+      top: 3.75rem;
+      z-index: 95;
+      max-height: none;
+      overflow: visible;
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 0.75rem;
+      padding: 0.45rem 0.85rem;
+      border: 1px solid var(--card-border);
+      border-left: 4px solid var(--accent);
+      background: var(--card-bg);
+      flex-wrap: wrap;
+      box-shadow: var(--shadow);
+    }
+    [data-design="amber-phosphor"] .sidebar-section-label::before {
+      content: "● DECK // ";
+      color: var(--accent);
+    }
+    [data-design="amber-phosphor"] .sidebar-section-label { margin: 0; font-family: var(--font-mono); white-space: nowrap; font-size: 0.74rem; }
+    [data-design="amber-phosphor"] .docs-target-indicator { margin: 0; font-size: 0.74rem; padding: 0.2rem 0.45rem; }
+    [data-design="amber-phosphor"] .search-input { width: 180px; margin: 0 0 0 auto; order: 10; flex-shrink: 0; padding: 0.32rem 0.6rem; font-size: 0.78rem; }
+    [data-design="amber-phosphor"] .docs-file-list {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.35rem;
+    }
+    [data-design="amber-phosphor"] .docs-file-item button {
+      width: auto;
+      border: 1px solid var(--card-border);
+      background: var(--bg-subtle);
+      padding: 0.32rem 0.65rem;
+      text-transform: uppercase;
+      font-size: 0.74rem;
+    }
+    [data-design="amber-phosphor"] .docs-toc {
+      top: 6.85rem;
+      max-height: calc(100vh - 8rem);
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-top: 3px solid var(--accent);
+      padding: 0.85rem 1rem;
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+    [data-design="amber-phosphor"] .docs-body {
+      border: 1px solid var(--card-border);
+      border-top: 3px solid var(--accent);
+      padding: 1.5rem 1.85rem;
+    }
+
+    /* 5. BOOK READER (gruvbox-editorial): Centered Editorial Book / Magazine Layout
+          Warm book typography with a sticky top Chapter bar + right-hand Index rail. */
+    [data-design="gruvbox-editorial"] main {
+      max-width: 1180px;
+    }
+    @media (min-width: 980px) {
+      [data-design="gruvbox-editorial"] .docs-layout {
+        grid-template-columns: minmax(0, 1fr) 240px;
+        gap: 1.25rem 1.5rem;
+      }
+    }
+    [data-design="gruvbox-editorial"] .docs-sidebar {
+      grid-column: 1 / -1;
+      position: sticky;
+      top: 3.75rem;
+      z-index: 95;
+      max-height: none;
+      overflow: visible;
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      padding: 0.45rem 0.85rem;
+      border-bottom: 2px solid var(--accent);
+      box-shadow: var(--shadow);
+    }
+    [data-design="gruvbox-editorial"] .sidebar-section-label { margin: 0; }
+    [data-design="gruvbox-editorial"] .docs-target-indicator { margin: 0; }
+    [data-design="gruvbox-editorial"] .search-input { width: 180px; margin: 0 0 0 auto; order: 10; flex-shrink: 0; }
+    [data-design="gruvbox-editorial"] .docs-file-list {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.35rem;
+    }
+    [data-design="gruvbox-editorial"] .docs-file-item button {
+      width: auto;
+      padding: 0.32rem 0.65rem;
+    }
+    [data-design="gruvbox-editorial"] .docs-toc {
+      position: sticky;
+      top: 6.85rem;
+      max-height: calc(100vh - 8rem);
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-top: 2px solid var(--accent);
+      border-radius: var(--radius);
+      padding: 0.85rem 1rem;
+      box-shadow: var(--shadow);
+    }
+    [data-design="gruvbox-editorial"] .docs-body {
+      padding: 1.75rem 2.25rem;
+      font-size: 1.03rem;
+      line-height: 1.75;
+    }
+
+    /* Horizontal Tape Bar Folder Dropdowns */
+    [data-design="amber-phosphor"] .docs-sidebar,
+    [data-design="nordic-slate"] .docs-sidebar,
+    [data-design="gruvbox-editorial"] .docs-sidebar {
+      overflow: visible !important;
+    }
+    @media (max-width: 1023px) {
+      [data-design="rose-pine"] .docs-sidebar {
+        overflow: visible !important;
+      }
+    }
+    @media (max-width: 768px) {
+      .docs-sidebar {
+        overflow: visible !important;
+      }
+    }
+    [data-design="amber-phosphor"] .docs-folder-item,
+    [data-design="nordic-slate"] .docs-folder-item,
+    [data-design="gruvbox-editorial"] .docs-folder-item {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+    }
+    [data-design="amber-phosphor"] .docs-folder,
+    [data-design="nordic-slate"] .docs-folder,
+    [data-design="gruvbox-editorial"] .docs-folder {
+      position: relative;
+      display: inline-block;
+      margin: 0;
+    }
+    [data-design="amber-phosphor"] .docs-folder-summary,
+    [data-design="nordic-slate"] .docs-folder-summary,
+    [data-design="gruvbox-editorial"] .docs-folder-summary {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.32rem 0.65rem;
+      border: 1px solid var(--card-border);
+      background: var(--bg-subtle);
+      border-radius: var(--radius-sm);
+      font-size: 0.74rem;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    [data-design="amber-phosphor"] .docs-folder-summary {
+      text-transform: uppercase;
+      font-size: 0.74rem;
+    }
+    [data-design="amber-phosphor"] .docs-folder.has-active > .docs-folder-summary {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--nav-active);
+    }
+    [data-design="nordic-slate"] .docs-folder.has-active > .docs-folder-summary {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--nav-active);
+    }
+    [data-design="gruvbox-editorial"] .docs-folder.has-active > .docs-folder-summary {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--nav-active);
+    }
+    [data-design="amber-phosphor"] .docs-folder-children,
+    [data-design="nordic-slate"] .docs-folder-children,
+    [data-design="gruvbox-editorial"] .docs-folder-children {
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 0;
+      z-index: 1000;
+      min-width: 280px;
+      max-width: 380px;
+      max-height: 400px;
+      overflow-y: auto;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+      padding: 0.45rem;
+      margin: 0;
+      border-left: none;
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+    }
+    [data-design="amber-phosphor"] .docs-folder-children {
+      border: 1px solid var(--accent);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.75);
+    }
+    [data-design="amber-phosphor"] .docs-folder-children .docs-file-item button,
+    [data-design="nordic-slate"] .docs-folder-children .docs-file-item button,
+    [data-design="gruvbox-editorial"] .docs-folder-children .docs-file-item button {
+      width: 100%;
+      text-align: left;
+      padding: 0.38rem 0.6rem;
+      font-size: 0.76rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    @media (max-width: 768px) {
+      [data-design="gruvbox-editorial"] .docs-body {
+        padding: 1.5rem 1.25rem;
+      }
+    }
+
+    /* 6. RIGHT STUDIO (catppuccin-studio): Floating Pill Header + Right-Hand Dual Sticky Inspector Layout
+          Main document sits on the WIDE LEFT canvas; both the file switcher (Documentation) and
+          table of contents (On this page) stay sticky on the RIGHT side as stacked inspector cards. */
+    @media (min-width: 980px) {
+      [data-design="catppuccin-studio"] header {
+        margin: 0.75rem auto 0;
+        max-width: 1380px;
+        border: 1px solid var(--card-border);
+        border-radius: 999px;
+        padding: 0 0.85rem;
+        box-shadow: var(--shadow);
+      }
+      [data-design="catppuccin-studio"] .design-bar {
+        max-width: 1340px;
+        margin: 0.5rem auto 0;
+        border-radius: 999px;
+        border: 1px solid var(--card-border);
+      }
+    }
+    @media (min-width: 1024px) {
+      [data-design="catppuccin-studio"] .docs-layout {
+        grid-template-columns: minmax(0, 1fr) 290px;
+        grid-template-rows: auto 1fr;
+        gap: 1rem 1.5rem;
+      }
+      [data-design="catppuccin-studio"] .docs-body {
+        grid-column: 1;
+        grid-row: 1 / span 2;
+      }
+      [data-design="catppuccin-studio"] .docs-sidebar {
+        grid-column: 2;
+        grid-row: 1;
+        position: sticky;
+        top: 4.75rem;
+        z-index: 95;
+        max-height: none;
+      }
+      [data-design="catppuccin-studio"] .docs-toc {
+        grid-column: 2;
+        grid-row: 2;
+        position: sticky;
+        top: 17.5rem;
+        max-height: calc(100vh - 18.75rem);
+        background: var(--card-bg);
+        border: 1px solid var(--card-border);
+        border-radius: var(--radius);
+        padding: 1.15rem;
+        box-shadow: var(--shadow);
+      }
+    }
+
+    /* 7. SWISS BLUEPRINT (swiss-grid): Architectural Blueprint Full-Bleed Hairline Grid
+          100% viewport width, 0px gaps, exposed 1px solid structural borders.
+          Left blueprint rail (280px) stacks BOTH "Documentation" and "On this page" in the SAME column! */
+    [data-design="swiss-grid"] main {
+      max-width: 100%;
+      padding: 0;
+    }
+    [data-design="swiss-grid"] #tab-dashboard,
+    [data-design="swiss-grid"] #tab-config,
+    [data-design="swiss-grid"] #tab-wasm {
+      padding: 1.75rem 2rem;
+    }
+    [data-design="swiss-grid"] .header-container,
+    [data-design="swiss-grid"] .design-bar-inner {
+      max-width: 100%;
+    }
+    @media (min-width: 1024px) {
+      [data-design="swiss-grid"] .docs-layout {
+        grid-template-columns: 280px minmax(0, 1fr);
+        grid-template-rows: auto 1fr;
+        gap: 0;
+        border-bottom: 1px solid var(--card-border);
+      }
+      [data-design="swiss-grid"] .docs-sidebar {
+        grid-column: 1;
+        grid-row: 1;
+        position: sticky;
+        top: 3.35rem;
+        z-index: 95;
+        border: none;
+        border-right: 1px solid var(--card-border);
+        border-bottom: 1px solid var(--card-border);
+        border-radius: 0;
+        padding: 1.15rem 1.25rem;
+        max-height: none;
+        box-shadow: none;
+      }
+      [data-design="swiss-grid"] .docs-toc {
+        grid-column: 1;
+        grid-row: 2;
+        position: sticky;
+        top: 16.1rem;
+        z-index: 90;
+        border-right: 1px solid var(--card-border);
+        padding: 1.15rem 1.25rem;
+        max-height: calc(100vh - 16.5rem);
+        min-height: calc(100vh - 16.5rem);
+        background: var(--bg-subtle);
+      }
+      [data-design="swiss-grid"] .docs-body {
+        grid-column: 2;
+        grid-row: 1 / span 2;
+        border: none;
+        border-radius: 0;
+        padding: 1.75rem 2.25rem;
+      }
+    }
+    @media (max-width: 1023px) {
+      [data-design="swiss-grid"] #tab-docs {
+        padding: 1rem;
+      }
+    }
+    [data-design="swiss-grid"] .markdown-content h1 {
+      font-size: 2.15rem;
+      text-transform: uppercase;
+      letter-spacing: -0.025em;
+      border-bottom: 2px solid var(--accent);
+    }
+
+    /* 8. LAB SPLIT (solarized-lab): 2-Pane Split Workbench Layout
+          Left workbench rail combines sticky file tree + sticky outline in a 300px column;
+          Right side renders clean deep-carbon lab notebook cells. */
+    @media (min-width: 1024px) {
+      [data-design="solarized-lab"] .docs-layout {
+        grid-template-columns: 300px minmax(0, 1fr);
+        grid-template-rows: auto 1fr;
+        gap: 1rem 1.5rem;
+      }
+      [data-design="solarized-lab"] .docs-sidebar {
+        grid-column: 1;
+        grid-row: 1;
+        position: sticky;
+        top: 4.35rem;
+        z-index: 95;
+        max-height: none;
+        border-left: 3px solid var(--accent);
+      }
+      [data-design="solarized-lab"] .docs-toc {
+        grid-column: 1;
+        grid-row: 2;
+        position: sticky;
+        top: 17.1rem;
+        max-height: calc(100vh - 18.25rem);
+        background: var(--card-bg);
+        border: 1px solid var(--card-border);
+        border-left: 3px solid var(--accent);
+        border-radius: var(--radius);
+        padding: 1rem 1.15rem;
+        box-shadow: var(--shadow);
+      }
+      [data-design="solarized-lab"] .docs-body {
+        grid-column: 2;
+        grid-row: 1 / span 2;
+        border-top: 3px solid var(--accent);
+      }
+    }
+
+    /* 9. BOTTOM HUD (cyber-emerald): True Bottom-Docked Command Center HUD
+          NOTE: header previously had backdrop-filter which trapped position:fixed inside the top header!
+          By disabling backdrop-filter on header in this layout, .nav-tabs genuinely docks at the bottom of the viewport. */
+    [data-design="cyber-emerald"] body {
+      padding-bottom: 5.25rem;
+    }
+    [data-design="cyber-emerald"] header {
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      background: var(--card-bg);
+    }
+    [data-design="cyber-emerald"] .nav-tabs {
+      position: fixed;
+      bottom: 1.15rem;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(14, 18, 26, 0.94);
+      border: 1px solid var(--accent);
+      padding: 0.4rem 0.6rem;
+      border-radius: 999px;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.65), 0 0 20px rgba(59, 130, 246, 0.25);
+      z-index: 999;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      max-width: calc(100vw - 1.5rem);
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    [data-design="cyber-emerald"][data-theme="light"] .nav-tabs {
+      background: rgba(255, 255, 255, 0.95);
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.15);
+    }
+    [data-design="cyber-emerald"] .nav-tabs::-webkit-scrollbar { display: none; }
+    [data-design="cyber-emerald"] .nav-tab-btn {
+      border-radius: 999px;
+      padding: 0.45rem 1rem;
+      white-space: nowrap;
+    }
+    [data-design="cyber-emerald"] .docs-toc {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius);
+      padding: 1rem;
+      box-shadow: var(--shadow);
+    }
+
+    /* 10. ZEN GALLERY (rose-pine): Clean Canvas + Right-Hand Rail
+          The Documentation switcher and "On this page" share the right rail and use the
+          same quiet list style (hairline rule + muted links). Below 1024px the switcher
+          becomes a sticky pill row above the article. */
+    [data-design="rose-pine"] main {
+      max-width: 1280px;
+    }
+    [data-design="rose-pine"] .docs-layout {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1rem;
+    }
+    [data-design="rose-pine"] .docs-body {
+      padding: 1.75rem 2.25rem;
+      border-radius: 16px;
+    }
+    [data-design="rose-pine"] .docs-sidebar {
+      position: sticky;
+      top: 4.35rem;
+      z-index: 95;
+      width: fit-content;
+      max-width: 100%;
+      margin: 0 auto;
+      padding: 0.45rem 1rem;
+      border-radius: 999px;
+      background: var(--header-bg);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--card-border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      max-height: none;
+    }
+    [data-design="rose-pine"] .sidebar-section-label { display: none; }
+    [data-design="rose-pine"] .search-input { display: none; }
+    [data-design="rose-pine"] .docs-file-list {
+      flex-direction: row;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.4rem;
+    }
+    [data-design="rose-pine"] .docs-file-item button {
+      width: auto;
+      border-radius: 999px;
+      padding: 0.35rem 0.95rem;
+      font-size: 0.8rem;
+    }
+    [data-design="rose-pine"] .docs-folder {
+      margin: 0.15rem 0;
+    }
+    [data-design="rose-pine"] .docs-folder-summary {
+      padding: 0;
+      border: none;
+      background: transparent;
+      font-family: var(--font-sans);
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      border-radius: 0;
+    }
+    [data-design="rose-pine"] .docs-folder-summary:hover {
+      background: transparent;
+      color: var(--accent);
+    }
+    [data-design="rose-pine"] .docs-folder.has-active > .docs-folder-summary {
+      color: var(--accent);
+      font-weight: 600;
+    }
+    [data-design="rose-pine"] .docs-folder-children {
+      margin: 0.2rem 0 0.35rem 0.5rem;
+      padding-left: 0.65rem;
+      border-left: 1px dotted var(--card-border);
+    }
+    [data-design="rose-pine"] .docs-folder-children .docs-file-item button {
+      padding: 0;
+      border: none;
+      background: transparent;
+      font-family: var(--font-sans);
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      text-align: left;
+    }
+    [data-design="rose-pine"] .docs-folder-children .docs-file-item button:hover {
+      color: var(--accent);
+      background: transparent;
+    }
+    [data-design="rose-pine"] .docs-folder-children .docs-file-item button.active {
+      color: var(--accent);
+      font-weight: 600;
+      background: transparent;
+    }
+    @media (min-width: 1024px) {
+      [data-design="rose-pine"] .docs-layout {
+        grid-template-columns: minmax(0, 1fr) 240px;
+        grid-template-rows: auto 1fr;
+        gap: 1rem 1.5rem;
+      }
+      [data-design="rose-pine"] .docs-body {
+        grid-column: 1;
+        grid-row: 1 / span 2;
+      }
+      /* Documentation: same look as "On this page" */
+      [data-design="rose-pine"] .docs-sidebar {
+        grid-column: 2;
+        grid-row: 1;
+        top: 4.75rem;
+        width: auto;
+        margin: 0;
+        padding: 0 0 0 0.25rem;
+        border: none;
+        border-radius: 0;
+        background: transparent;
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+        display: block;
+        font-size: 0.82rem;
+        overflow: visible;
+        box-shadow: none;
+      }
+      [data-design="rose-pine"] .sidebar-section-label {
+        display: block;
+        margin: 0 0 0.65rem;
+        font-size: 0.72rem;
+        letter-spacing: 0.06em;
+        color: var(--text-muted);
+      }
+      [data-design="rose-pine"] .docs-file-list {
+        flex-direction: column;
+        flex-wrap: nowrap;
+        justify-content: flex-start;
+        gap: 0.38rem;
+        border-left: 1px solid var(--card-border);
+        padding-left: 0.75rem;
+      }
+      [data-design="rose-pine"] .docs-file-item button {
+        padding: 0;
+        border: none;
+        border-radius: 0;
+        background: transparent;
+        color: var(--text-muted);
+        font-family: var(--font-sans);
+        font-size: 0.82rem;
+        line-height: 1.35;
+        font-weight: 400;
+        text-align: left;
+        overflow-wrap: anywhere;
+      }
+      [data-design="rose-pine"] .docs-file-item button:hover { color: var(--accent); background: transparent; }
+      [data-design="rose-pine"] .docs-file-item button.active {
+        color: var(--accent);
+        background: transparent;
+        font-weight: 600;
+      }
+      [data-design="rose-pine"] .docs-toc {
+        grid-column: 2;
+        grid-row: 2;
+        top: 12rem;
+        padding: 0 0 0 0.25rem;
+        background: transparent;
+        border: none;
+        border-radius: 0;
+        box-shadow: none;
+        max-height: calc(100vh - 13rem);
+      }
+    }
+    @media (max-width: 768px) {
+      [data-design="rose-pine"] .docs-body {
+        padding: 1.5rem 1.25rem;
+      }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="header-container">
+    <div class="brand-group">
+      <a href="#" class="brand">
+        <span class="brand-mark">ws</span>
+        <span class="brand-badge" id="versionBadge">standalone · spod</span>
+      </a>
+      <div class="target-context-pill" id="targetContextPill" title="Active Focus Target">
+        <span class="target-pill-segment target-pill-ws" title="Focused Workspace Directory">
+          <span class="target-pill-icon">📁</span>
+          <span class="target-pill-text" id="targetPillWorkspace">workspace</span>
+        </span>
+        <span class="target-pill-sep">›</span>
+        <span class="target-pill-segment target-pill-cnt" title="Focused Container &amp; Status">
+          <span class="target-pill-icon">📦</span>
+          <span class="target-pill-text" id="targetPillContainer">ws-container</span>
+          <span class="target-pill-badge badge badge-ok" id="targetPillStatus">● RUNNING</span>
+        </span>
+        <span class="target-pill-sep">›</span>
+        <span class="target-pill-segment target-pill-profile" title="Active Profile &amp; Engine">
+          <span class="target-pill-meta" id="targetPillMeta">profile: default · spod</span>
+        </span>
+      </div>
+    </div>
+
+    <ul class="nav-tabs">
+      <li><button class="nav-tab-btn active" data-tab="tab-docs">📖 Documentation</button></li>
+      <li><button class="nav-tab-btn" data-tab="tab-dashboard">🖥️ Web TUI Dashboard</button></li>
+      <li><button class="nav-tab-btn" data-tab="tab-config">⚙️ Modules &amp; Config</button></li>
+      <li><button class="nav-tab-btn" data-tab="tab-wasm">⌨️ Container Terminal</button></li>
+      <li><button class="nav-tab-btn" data-tab="tab-logs">📜 Logs</button></li>
+    </ul>
+
+    <div class="header-actions">
+      <details class="appearance-menu" id="appearanceMenu">
+        <summary title="Appearance, Layout &amp; Theme">🎨 <span id="appearanceSummaryLabel">Appearance</span> ▾</summary>
+        <div class="appearance-popover">
+          <div class="appearance-row">
+            <span class="appearance-label">Layout Style</span>
+            <div style="display:flex; gap:0.3rem; align-items:center;">
+              <button class="btn-sm btn-icon" id="prevDesignBtn" title="Previous Layout">◀</button>
+              <select class="control-select" id="designSelect" style="flex:1; width:100%;" title="Choose Site Layout (1-10)">
+                <option value="obsidian-linear">1. Carbon Linear</option>
+                <option value="tokyo-tui">2. Tokyo TUI</option>
+                <option value="nordic-slate">3. Left Rail</option>
+                <option value="amber-phosphor">4. Rack Console</option>
+                <option value="gruvbox-editorial">5. Book Reader</option>
+                <option value="catppuccin-studio">6. Right Studio</option>
+                <option value="swiss-grid">7. Swiss Blueprint</option>
+                <option value="solarized-lab">8. Lab Split</option>
+                <option value="cyber-emerald">9. Bottom HUD</option>
+                <option value="rose-pine">10. Zen Gallery</option>
+              </select>
+              <button class="btn-sm btn-icon" id="nextDesignBtn" title="Next Layout">▶</button>
+            </div>
+          </div>
+          <div class="appearance-row">
+            <span class="appearance-label">Color Mode</span>
+            <button class="theme-toggle" id="themeToggle" style="width:100%; text-align:center;" title="Toggle Dark / Light Mode">🌙 Dark Mode</button>
+          </div>
+        </div>
+      </details>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- TAB 1: DOCUMENTATION -->
+  <div id="tab-docs" class="tab-content active">
+    <div class="docs-layout">
+      <aside class="docs-sidebar">
+        <div class="sidebar-section-label">Documentation</div>
+        <div class="docs-target-indicator" id="docsTargetIndicator" title="Target Workspace">
+          📁 <span id="docsTargetWorkspace">workspace</span>
+        </div>
+        <input type="text" class="search-input" id="docSearch" placeholder="Filter documents...">
+        <ul class="docs-file-list" id="docsFileList">
+          <li class="docs-file-item"><button class="active" data-file="README.md">README.md</button></li>
+          <li class="docs-file-item"><button data-file="docs/LUA_API.md">docs/LUA_API.md</button></li>
+          <li class="docs-file-item"><button data-file=".ws/config.toml">.ws/config.toml</button></li>
+        </ul>
+      </aside>
+
+      <section class="docs-body">
+        <div id="docContent" class="markdown-content">
+          <p>Loading documentation...</p>
+        </div>
+      </section>
+
+      <nav class="docs-toc">
+        <h4>On this page</h4>
+        <ul id="tocList"></ul>
+      </nav>
+    </div>
+  </div>
+
+  <!-- TAB 2: WEB TUI DASHBOARD -->
+  <div id="tab-dashboard" class="tab-content">
+    <div class="target-hero-banner" id="targetHeroBanner">
+      <div class="target-hero-left">
+        <div class="target-hero-kicker">🎯 FOCUSED WORKSPACE &amp; CONTAINER TARGET</div>
+        <div class="target-hero-heading">
+          <span class="target-hero-icon">📦</span>
+          <span class="target-hero-name" id="heroTargetContainer">ws-container</span>
+          <span class="badge badge-ok" id="heroTargetStatus">● RUNNING</span>
+          <span class="badge badge-outline" id="heroTargetRuntime">spod</span>
+          <span class="badge badge-outline" id="heroTargetOS">Ubuntu 24.04 (arm64)</span>
+        </div>
+        <div class="target-hero-details">
+          <span class="target-detail-item"><strong>Workspace:</strong> <code id="heroTargetWorkspace">.</code></span>
+          <span class="target-detail-item"><strong>Profile:</strong> <span id="heroTargetProfile">default</span></span>
+          <span class="target-detail-item"><strong>Storage:</strong> <span id="heroTargetHomeMode">isolated</span></span>
+        </div>
+      </div>
+      <div class="target-hero-right">
+        <button class="btn-sm" id="btnStartContainer">▶ Start Container</button>
+        <button class="btn-sm" id="btnStopContainer">⏹ Stop Container</button>
+        <button class="btn-sm" id="btnRefreshStatus">🔄 Refresh</button>
+      </div>
+    </div>
+
+    <div id="serverNotice" class="gfm-alert note" style="display:none;">
+      <div class="gfm-alert-title">ℹ️ Connected to Live ws Web Engine</div>
+      <p>Displaying real-time telemetry for workspace <code id="liveWorkspaceDir">.</code></p>
+    </div>
+
+    <div class="grid-3">
+      <div class="card">
+        <div class="card-title">
+          <span>Container State</span>
+          <span class="badge badge-ok" id="statusBadge">Ready</span>
+        </div>
+        <div class="kv-row"><span class="kv-key">Container</span><span class="kv-val" id="containerName">ws-ubuntu</span></div>
+        <div class="kv-row"><span class="kv-key">Runtime Engine</span><span class="kv-val" id="runtimeEngine">spod (embedded)</span></div>
+        <div class="kv-row"><span class="kv-key">OS / Arch</span><span class="kv-val" id="osArch">Arch Linux / x86_64</span></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>Isolation &amp; Storage</span>
+          <span class="badge badge-info" id="sandboxMode">standard</span>
+        </div>
+        <div class="kv-row"><span class="kv-key">Default Exposure</span><span class="kv-val" id="exposureMode">localhost (127.0.0.1)</span></div>
+        <div class="kv-row"><span class="kv-key">Network Mode</span><span class="kv-val" id="networkMode">host</span></div>
+        <div class="kv-row"><span class="kv-key">Home Volume</span><span class="kv-val" id="homeMode">isolated</span></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>Security Posture</span>
+          <span class="badge badge-ok" id="auditSummaryBadge">Passed</span>
+        </div>
+        <div class="kv-row"><span class="kv-key">Isolation Boundary</span><span class="kv-val" id="isolationBoundary">linux-namespaces</span></div>
+        <div class="kv-row"><span class="kv-key">Host Credentials</span><span class="kv-val" style="color:var(--success);">Isolated</span></div>
+        <div class="kv-row"><span class="kv-key">Port Conflicts</span><span class="kv-val" id="portConflictsVal" style="color:var(--success);">None</span></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:1.25rem;">
+      <div class="card-title">
+        <span>Container Modules</span>
+      </div>
+      <table class="data-table" id="servicesTable">
+        <thead>
+          <tr>
+            <th>Module</th>
+            <th>Access URL</th>
+            <th>Exposure</th>
+            <th>Description</th>
+            <th>Data Path</th>
+            <th>State</th>
+          </tr>
+        </thead>
+        <tbody id="servicesTableBody">
+          <tr>
+            <td><strong>forgejo</strong></td>
+            <td><code>http://127.0.0.1:3084/</code></td>
+            <td><span class="badge badge-info">localhost</span></td>
+            <td>Forgejo Git server</td>
+            <td><code>~/.forgejo</code></td>
+            <td><span class="badge badge-ok">Configured</span></td>
+          </tr>
+          <tr>
+            <td><strong>borg-sshd</strong></td>
+            <td><code>ssh://127.0.0.1:2284</code></td>
+            <td><span class="badge badge-info">localhost</span></td>
+            <td>SSH server for Borg backup repositories</td>
+            <td><code>/srv/backups/borg</code></td>
+            <td><span class="badge badge-ok">Configured</span></td>
+          </tr>
+          <tr>
+            <td><strong>ollama</strong></td>
+            <td><code>http://127.0.0.1:11484/</code></td>
+            <td><span class="badge badge-info">localhost</span></td>
+            <td>Ollama local LLM server</td>
+            <td><code>~/.ollama</code></td>
+            <td><span class="badge badge-ok">Configured</span></td>
+          </tr>
+          <tr>
+            <td><strong>sccache</strong></td>
+            <td><code>tcp://127.0.0.1:4284</code></td>
+            <td><span class="badge badge-info">localhost</span></td>
+            <td>sccache distributed compilation cache</td>
+            <td><code>~/.cache/sccache</code></td>
+            <td><span class="badge badge-ok">Configured</span></td>
+          </tr>
+          <tr>
+            <td><strong>registry</strong></td>
+            <td><code>http://127.0.0.1:5084/v2/</code></td>
+            <td><span class="badge badge-info">localhost</span></td>
+            <td>Local LAN OCI container registry</td>
+            <td><code>/var/lib/registry</code></td>
+            <td><span class="badge badge-ok">Configured</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>Security Audit Findings</span>
+      </div>
+      <div id="auditChecklist" style="display:flex; flex-direction:column; gap:0.5rem; font-size:0.85rem;">
+        <div style="display:flex; justify-content:space-between; align-items:center; padding:0.55rem 0.75rem; background:var(--code-bg); border-radius:var(--radius-sm);">
+          <span>[OK] Default exposure bound to localhost (127.0.0.1)</span>
+          <span class="badge badge-ok">OK</span>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; padding:0.55rem 0.75rem; background:var(--code-bg); border-radius:var(--radius-sm);">
+          <span>[OK] Home directory is isolated (host ~/.ssh and credentials are not exposed)</span>
+          <span class="badge badge-ok">OK</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 3: MODULES & CONFIG BUILDER -->
+  <div id="tab-config" class="tab-content">
+    <div style="margin-bottom:1.25rem;">
+      <h2 style="color:var(--text-heading); font-family:var(--font-heading); font-size:1.4rem;">Declarative Configuration &amp; Module Builder</h2>
+      <p style="color:var(--text-muted); font-size:0.86rem;">Compose modules, customize ports (all defaults are freely overridable), and configure isolation</p>
+    </div>
+
+    <div class="target-context-ribbon">
+      <div class="target-ribbon-left">
+        <span class="target-ribbon-tag">CONFIG TARGET</span>
+        <span>Configuring Container: <strong id="cfgTargetContainer">ws-container</strong> (<span id="cfgTargetStatusText">RUNNING</span>)</span>
+        <span class="target-ribbon-sep">•</span>
+        <span>Workspace Root: <code id="cfgTargetWorkspace">.</code></span>
+        <span class="target-ribbon-sep">•</span>
+        <span>Active Profile: <strong id="cfgTargetProfile">default</strong></span>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">Composable Modules &amp; Custom Ports</div>
+        <div style="display:flex; flex-direction:column; gap:0.55rem;">
+          <div class="module-row">
+            <label style="display:flex; align-items:center; gap:0.5rem; font-size:0.86rem; cursor:pointer;">
+              <input type="checkbox" id="cfgForgejo" checked> <strong>forgejo</strong> <span style="color:var(--text-muted)">(Git &amp; Actions CI)</span>
+            </label>
+            <input type="text" class="port-input" id="portForgejo" value="3084" title="Override Forgejo Port">
+          </div>
+          <div class="module-row">
+            <label style="display:flex; align-items:center; gap:0.5rem; font-size:0.86rem; cursor:pointer;">
+              <input type="checkbox" id="cfgBorg" checked> <strong>borg-sshd</strong> <span style="color:var(--text-muted)">(Encrypted Backups)</span>
+            </label>
+            <input type="text" class="port-input" id="portBorg" value="2284" title="Override Borg SSH Port">
+          </div>
+          <div class="module-row">
+            <label style="display:flex; align-items:center; gap:0.5rem; font-size:0.86rem; cursor:pointer;">
+              <input type="checkbox" id="cfgOllama" checked> <strong>ollama</strong> <span style="color:var(--text-muted)">(Local LLM Server)</span>
+            </label>
+            <input type="text" class="port-input" id="portOllama" value="11484" title="Override Ollama Port">
+          </div>
+          <div class="module-row">
+            <label style="display:flex; align-items:center; gap:0.5rem; font-size:0.86rem; cursor:pointer;">
+              <input type="checkbox" id="cfgSccache"> <strong>sccache</strong> <span style="color:var(--text-muted)">(Compiler Cache)</span>
+            </label>
+            <input type="text" class="port-input" id="portSccache" value="4284" title="Override sccache Port">
+          </div>
+          <div class="module-row">
+            <label style="display:flex; align-items:center; gap:0.5rem; font-size:0.86rem; cursor:pointer;">
+              <input type="checkbox" id="cfgRegistry"> <strong>registry</strong> <span style="color:var(--text-muted)">(OCI Container Registry)</span>
+            </label>
+            <input type="text" class="port-input" id="portRegistry" value="5084" title="Override Registry Port">
+          </div>
+          <div class="module-row">
+            <label style="display:flex; align-items:center; gap:0.5rem; font-size:0.86rem; cursor:pointer;">
+              <input type="checkbox" id="cfgSites"> <strong>sites</strong> <span style="color:var(--text-muted)">(Static Sites &amp; Documentation)</span>
+            </label>
+            <input type="text" class="port-input" id="portSites" value="8084" title="Override Sites Port">
+          </div>
+          <div class="module-row">
+            <label style="display:flex; align-items:center; gap:0.5rem; font-size:0.86rem; cursor:pointer;">
+              <input type="checkbox" id="cfgWeb" checked> <strong>web</strong> <span style="color:var(--text-muted)">(Web Dashboard)</span>
+            </label>
+            <input type="text" class="port-input" id="portWeb" value="8484" title="Override Web UI Port">
+          </div>
+        </div>
+
+        <div style="margin-top:1.15rem;">
+          <label style="font-size:0.82rem; font-weight:600; display:block; margin-bottom:0.35rem;">Default Network Exposure:</label>
+          <select id="cfgExposure" class="control-select" style="width:100%;">
+            <option value="localhost">localhost (127.0.0.1 — Local machine only)</option>
+            <option value="lan">lan (0.0.0.0 — Accessible on local network)</option>
+          </select>
+        </div>
+
+        <div style="margin-top:0.85rem;">
+          <label style="font-size:0.82rem; font-weight:600; display:block; margin-bottom:0.35rem;">Container Sandbox Level:</label>
+          <select id="cfgSandbox" class="control-select" style="width:100%;">
+            <option value="standard">standard (Default unprivileged user namespaces)</option>
+            <option value="strict">strict (cap-drop=ALL, no-new-privs, read-only rootfs)</option>
+            <option value="microvm">microvm (libkrun hardware VM isolation)</option>
+            <option value="permissive">permissive (Relaxed capabilities)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>Generated .ws/config.toml</span>
+          <div style="display:flex; gap:0.4rem;">
+            <button class="btn-sm" id="btnSaveConfig" title="Save exposure, sandbox &amp; module settings to .ws/config.toml">💾 Save to .ws/config.toml</button>
+            <button class="btn-sm" id="btnCopyConfig">📋 Copy TOML</button>
+          </div>
+        </div>
+        <pre style="background:var(--code-bg); border:1px solid var(--card-border); border-radius:var(--radius-sm); padding:1rem; overflow-x:auto;"><code id="configPreview" style="font-family:var(--font-mono); font-size:0.82rem;"></code></pre>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 4: CONTAINER TERMINAL & WASM32 -->
+  <div id="tab-wasm" class="tab-content">
+    <div style="margin-bottom:1.25rem;">
+      <h2 style="color:var(--text-heading); font-family:var(--font-heading); font-size:1.4rem;">Container Terminal &amp; WebAssembly Export</h2>
+      <p style="color:var(--text-muted); font-size:0.86rem;">Execute live commands inside your running workspace container via <code>ws web</code>, or export OCI containers to WebAssembly</p>
+    </div>
+
+    <div class="target-context-ribbon">
+      <div class="target-ribbon-left">
+        <span class="target-ribbon-tag">TERMINAL TARGET</span>
+        <span>Connected to Container: <strong id="termTargetContainer">ws-container</strong></span>
+        <span class="badge badge-ok" id="termTargetStatusBadge">● RUNNING</span>
+        <span class="target-ribbon-sep">•</span>
+        <span>Host Workspace: <code id="termTargetWorkspace">.</code> &rarr; <code>/workspace</code></span>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">
+          <span>Live Container Execution (<code>/api/v1/exec</code>)</span>
+          <span class="badge badge-info" id="execModeBadge">Ready</span>
+        </div>
+        <p style="font-size:0.86rem; margin-bottom:0.75rem;">
+          When served via <code>ws web</code>, commands execute directly inside the active workspace container with a real pseudo-terminal (PTY). Use <strong>Command Mode</strong> (with <code>↑</code>/<code>↓</code> history traversal) or launch a <strong>Live Interactive PTY Shell</strong> (WebSocket stream supporting full-screen tools like <code>top</code>, <code>htop</code>, and <code>Ctrl+C</code>):
+        </p>
+        <div style="display:flex; flex-wrap:wrap; gap:0.5rem; margin-top:0.85rem;">
+          <button class="btn-sm" id="btnExecUname">▶ uname -a &amp;&amp; cat /etc/os-release</button>
+          <button class="btn-sm" id="btnExecPs">▶ ps aux</button>
+          <button class="btn-sm" id="btnExecTop">▶ top (snapshot)</button>
+          <button class="btn-sm" id="btnRunWasmSummary">📋 Workspace Summary</button>
+          <button class="btn-sm" id="btnRunAuditDemo">🛡️ Security Audit</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>Browser Container Export (<code>container2wasm</code>)</span>
+        </div>
+        <p style="font-size:0.84rem; color:var(--text-muted); margin-bottom:0.6rem;">
+          Standard Linux containers use kernel namespaces and cannot run natively in a browser tab without an emulator. To run a container inside a static browser page without <code>ws web</code>, export it to a self-contained Wasm VM bundle with <code>ws wasm export</code>:
+        </p>
+        <pre style="background:var(--code-bg); border:1px solid var(--card-border); border-radius:var(--radius-sm); padding:0.75rem;"><code style="font-size:0.79rem; font-family:var(--font-mono);"># Export OCI/spod image to a browser-runnable Wasm VM (c2w)
+ws wasm export --image alpine:latest -o container.wasm
+
+# Or compile the ws config/audit WebAssembly module
+ws wasm build -o ws.wasm</code></pre>
+      </div>
+    </div>
+
+    <div class="term-window" id="termWindow">
+      <div class="term-header" style="justify-content:space-between; flex-wrap:wrap;">
+        <div style="display:flex; align-items:center; gap:0.45rem;">
+          <div class="term-dot" style="background:#ff5f56;"></div>
+          <div class="term-dot" style="background:#ffbd2e;"></div>
+          <div class="term-dot" style="background:#27c93f;"></div>
+          <span style="color:#8b949e; margin-left:0.5rem;" id="termHeaderLabel">ws container console (PTY enabled)</span>
+        </div>
+        <div style="display:flex; align-items:center; gap:0.4rem;">
+          <button class="btn-sm" id="btnTogglePtySession" style="padding:0.2rem 0.55rem; font-size:0.74rem;">⚡ Connect Live PTY Shell</button>
+          <button class="btn-sm" id="btnSendCtrlC" style="padding:0.2rem 0.55rem; font-size:0.74rem; display:none;" title="Send SIGINT (Ctrl+C) to running PTY program">🛑 Ctrl+C</button>
+          <button class="btn-sm" id="btnClearTerm" style="padding:0.2rem 0.55rem; font-size:0.74rem;" title="Clear console output">🧹 Clear</button>
+        </div>
+      </div>
+      <div class="term-body" id="termOutput" tabindex="0" style="outline:none;">Connected to ws console (PTY allocation enabled).
+Use ↑ / ↓ arrow keys in the input bar to traverse command history, or click "⚡ Connect Live PTY Shell" for a persistent interactive TTY session (supports top, htop, bash, Ctrl+C).
+Built-in helpers: "help", "summary", "audit", "modules", "clear".
+$ </div>
+      <div class="term-input-line" id="termInputLine">
+        <span style="color:var(--success);" id="termPromptSymbol">$</span>
+        <input type="text" class="term-input" id="termInput" placeholder="Run container shell command (↑/↓ for history, e.g. top, uname -a, ls -la /workspace)..." autocomplete="off">
+      </div>
+    </div>
+  </div>
+  <!-- TAB 5: APPLICATION LOGS -->
+  <div id="tab-logs" class="tab-content">
+    <div style="display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:0.75rem; margin-bottom:1rem;">
+      <div>
+        <h2 style="color:var(--text-heading); font-family:var(--font-heading); font-size:1.4rem;">Application Logs</h2>
+        <p style="color:var(--text-muted); font-size:0.86rem;">Shared log of the ws CLI, TUI and web UI &mdash; <code id="logPath">.ws/logs/ws.log</code></p>
+      </div>
+      <div class="log-toolbar">
+        <select class="control-select" id="logLevel" title="Minimum level">
+          <option value="">All levels</option>
+          <option value="DEBUG">Debug+</option>
+          <option value="INFO">Info+</option>
+          <option value="WARN">Warn+</option>
+          <option value="ERROR">Errors</option>
+        </select>
+        <select class="control-select" id="logSource" title="Source">
+          <option value="">All sources</option>
+          <option value="cli">cli</option>
+          <option value="tui">tui</option>
+          <option value="web">web</option>
+        </select>
+        <input type="text" class="search-input" id="logQuery" placeholder="Search..." style="width:170px; margin:0;">
+        <label class="log-live"><input type="checkbox" id="logLive" checked> Live</label>
+        <button class="btn-sm" id="btnLogRefresh">🔄 Refresh</button>
+      </div>
+    </div>
+
+    <div class="target-context-ribbon">
+      <div class="target-ribbon-left">
+        <span class="target-ribbon-tag">LOGGING TARGET</span>
+        <span>Active Workspace: <strong id="logsTargetWorkspace">workspace</strong></span>
+        <span class="target-ribbon-sep">•</span>
+        <span>Target Container: <strong id="logsTargetContainer">ws-container</strong></span>
+        <span class="target-ribbon-sep">•</span>
+        <span>Log File: <code id="logsTargetFile">.ws/logs/ws.log</code></span>
+      </div>
+    </div>
+    <div class="log-view" id="logView" tabindex="0"><span class="log-empty">Open this tab with `ws web` running to see logs.</span></div>
+    <div class="log-status" id="logStatus"></div>
+  </div>
+</main>
+
+<footer>
+  <p><strong>ws</strong> — Standalone Workspace &amp; Container Manager</p>
+</footer>
+
+<script>
+  const DESIGNS = [
+    'obsidian-linear',
+    'tokyo-tui',
+    'nordic-slate',
+    'amber-phosphor',
+    'gruvbox-editorial',
+    'catppuccin-studio',
+    'swiss-grid',
+    'solarized-lab',
+    'cyber-emerald',
+    'rose-pine'
+  ];
+
+  const urlParams = new URLSearchParams(window.location.search);
+  const state = {
+    activeTab: 'tab-docs',
+    currentDoc: 'README.md',
+    theme: urlParams.get('theme') || localStorage.getItem('ws-theme') || 'dark',
+    design: urlParams.get('design') || localStorage.getItem('ws-design') || 'obsidian-linear',
+    docs: {}
+  };
+
+  function isDocsNavDropdown() {
+    if (['amber-phosphor', 'nordic-slate', 'gruvbox-editorial'].includes(state.design)) return true;
+    if (state.design === 'rose-pine' && window.innerWidth < 1024) return true;
+    if (window.innerWidth <= 768) return true;
+    return false;
+  }
+
+  function syncFolderOpenStatesForDesign() {
+    document.querySelectorAll('.docs-folder').forEach(folder => {
+      folder.open = false;
+    });
+  }
+
+  function applyThemeAndDesign() {
+    if (!DESIGNS.includes(state.design)) state.design = 'obsidian-linear';
+    document.documentElement.setAttribute('data-theme', state.theme);
+    document.documentElement.setAttribute('data-design', state.design);
+    document.getElementById('designSelect').value = state.design;
+    document.getElementById('themeToggle').innerText = state.theme === 'dark' ? '🌙 Dark Mode' : '☀️ Light Mode';
+    localStorage.setItem('ws-theme', state.theme);
+    localStorage.setItem('ws-design', state.design);
+    syncFolderOpenStatesForDesign();
+    requestAnimationFrame(updateStackedTocOffset);
+  }
+
+  // Close appearance popover & horizontal docs dropdowns when clicking outside
+  document.addEventListener('click', (e) => {
+    const menu = document.getElementById('appearanceMenu');
+    if (menu && menu.hasAttribute('open') && !menu.contains(e.target)) {
+      menu.removeAttribute('open');
+    }
+    if (isDocsNavDropdown()) {
+      document.querySelectorAll('.docs-folder[open]').forEach(f => {
+        if (!f.contains(e.target)) {
+          f.open = false;
+        }
+      });
+    }
+  });
+
+  function updateStackedTocOffset() {
+    const toc = document.querySelector('.docs-toc');
+    const sidebar = document.querySelector('.docs-sidebar');
+    if (!toc || !sidebar) return;
+    if (['swiss-grid', 'solarized-lab', 'catppuccin-studio', 'rose-pine'].includes(state.design) && window.innerWidth >= 1024) {
+      const sStyle = window.getComputedStyle(sidebar);
+      const sTop = parseFloat(sStyle.top) || 54;
+      const sHeight = sidebar.getBoundingClientRect().height;
+      const gap = state.design === 'swiss-grid' ? 0 : (state.design === 'rose-pine' ? 18 : 14);
+      const nextTop = Math.round(sTop + sHeight + gap);
+      toc.style.top = nextTop + 'px';
+      toc.style.maxHeight = `calc(100vh - ${nextTop + 20}px)`;
+    } else {
+      toc.style.top = '';
+      toc.style.maxHeight = '';
+    }
+  }
+  window.addEventListener('resize', updateStackedTocOffset);
+
+  document.getElementById('themeToggle').addEventListener('click', () => {
+    state.theme = state.theme === 'dark' ? 'light' : 'dark';
+    applyThemeAndDesign();
+  });
+
+  document.getElementById('designSelect').addEventListener('change', (e) => {
+    state.design = e.target.value;
+    applyThemeAndDesign();
+  });
+
+  document.getElementById('prevDesignBtn').addEventListener('click', () => {
+    const idx = (DESIGNS.indexOf(state.design) - 1 + DESIGNS.length) % DESIGNS.length;
+    state.design = DESIGNS[idx];
+    applyThemeAndDesign();
+  });
+
+  document.getElementById('nextDesignBtn').addEventListener('click', () => {
+    const idx = (DESIGNS.indexOf(state.design) + 1) % DESIGNS.length;
+    state.design = DESIGNS[idx];
+    applyThemeAndDesign();
+  });
+
+  applyThemeAndDesign();
+
+  // Application log viewer
+  const logView = document.getElementById('logView');
+  let logTimer = null;
+  const escHtml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+  async function loadLogs() {
+    const p = new URLSearchParams({ tail: '500' });
+    const lvl = document.getElementById('logLevel').value;
+    const src = document.getElementById('logSource').value;
+    const q = document.getElementById('logQuery').value.trim();
+    if (lvl) p.set('level', lvl);
+    if (src) p.set('source', src);
+    if (q) p.set('q', q);
+    try {
+      const res = await fetch('/api/v1/logs?' + p.toString());
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      const nearBottom = logView.scrollHeight - logView.scrollTop - logView.clientHeight < 40;
+      document.getElementById('logPath').innerText = data.path || '.ws/logs/ws.log';
+      if (!data.entries.length) {
+        logView.innerHTML = '<span class="log-empty">No matching log entries.</span>';
+      } else {
+        logView.innerHTML = data.entries.map(e => {
+          const d = new Date(e.time);
+          const ts = isNaN(d) ? e.time : d.toLocaleTimeString([], { hour12: false }) + ' ' + d.toLocaleDateString([], { month: '2-digit', day: '2-digit' });
+          return `<div class="log-row log-${e.level}"><span class="t">${escHtml(ts)}</span><span class="l">${e.level}</span><span class="s">${escHtml(e.source)}</span><span class="m">${escHtml(e.message)}</span></div>`;
+        }).join('');
+      }
+      if (nearBottom) logView.scrollTop = logView.scrollHeight;
+      document.getElementById('logStatus').innerText = `${data.entries.length} entries${document.getElementById('logLive').checked ? ' · live (2s)' : ''}`;
+    } catch (e) {
+      document.getElementById('logStatus').innerText = 'Could not load logs: ' + e.message;
+    }
+  }
+
+  function syncLogPolling() {
+    if (logTimer) { clearInterval(logTimer); logTimer = null; }
+    if (state.activeTab === 'tab-logs' && document.getElementById('logLive').checked) {
+      logTimer = setInterval(loadLogs, 2000);
+    }
+  }
+  ['logLevel', 'logSource'].forEach(id => document.getElementById(id).addEventListener('change', loadLogs));
+  document.getElementById('logQuery').addEventListener('input', () => { clearTimeout(window.__logQ); window.__logQ = setTimeout(loadLogs, 250); });
+  document.getElementById('logLive').addEventListener('change', syncLogPolling);
+  document.getElementById('btnLogRefresh').addEventListener('click', loadLogs);
+
+  // Tab Switching
+  document.querySelectorAll('.nav-tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.nav-tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+      btn.classList.add('active');
+      const target = btn.dataset.tab;
+      document.getElementById(target).classList.add('active');
+      state.activeTab = target;
+      if (target === 'tab-dashboard') fetchLiveStatus();
+      if (target === 'tab-wasm') requestAnimationFrame(syncTerminalSize);
+      if (target === 'tab-logs') { loadLogs().then(() => { logView.scrollTop = logView.scrollHeight; }); }
+      syncLogPolling();
+    });
+  });
+
+  // Full Markdown Parser with Table, GFM Alert, Code Block, and Heading Anchor Support
+  function renderMarkdown(md, filePath) {
+    if (!md) return '<p>No content available.</p>';
+    if (filePath && filePath.endsWith('.toml')) {
+      const escaped = md.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      return `<h1>${filePath}</h1><pre><code>${escaped}</code></pre>`;
+    }
+
+    let text = md.replace(/\r\n/g, '\n');
+
+    // Extract fenced code blocks first so inner pipes/markdown aren't mutated
+    const codeBlocks = [];
+    text = text.replace(/```([a-zA-Z0-9_\-]*)\n([\s\S]*?)```/g, function(_, lang, code) {
+      const escaped = code.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').trim();
+      const idx = codeBlocks.length;
+      codeBlocks.push(`<pre><button class="code-copy-btn" onclick="navigator.clipboard.writeText(this.parentElement.querySelector('code').innerText); this.innerText='Copied!'; setTimeout(()=>this.innerText='Copy', 1500)">Copy</button><code class="language-${lang}">${escaped}</code></pre>`);
+      return `\n@@CODEBLOCK_${idx}@@\n`;
+    });
+
+    // Escape remaining HTML
+    text = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+    // Parse Markdown Tables
+    text = text.replace(/^(\|.+\|\n\|[\s:\-\|]+\|\n(?:\|.*\|\n?)+)/gm, function(tableBlock) {
+      const lines = tableBlock.trim().split('\n');
+      if (lines.length < 2) return tableBlock;
+      const parseRow = (row) => row.replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map(c => c.trim().replace(/\\\|/g, '|'));
+      const headers = parseRow(lines[0]);
+      const rows = lines.slice(2).map(parseRow);
+      let html = '<table><thead><tr>' + headers.map(h => `<th>${formatInline(h)}</th>`).join('') + '</tr></thead><tbody>';
+      rows.forEach(r => {
+        html += '<tr>' + r.map(c => `<td>${formatInline(c)}</td>`).join('') + '</tr>';
+      });
+      html += '</tbody></table>';
+      return html;
+    });
+
+    // GFM Alerts
+    const alertTypes = {
+      NOTE: { cls: 'note', label: 'ℹ️ Note' },
+      TIP: { cls: 'tip', label: '💡 Tip' },
+      IMPORTANT: { cls: 'important', label: '⚡ Important' },
+      WARNING: { cls: 'warning', label: '⚠️ Warning' },
+      CAUTION: { cls: 'caution', label: '🛑 Caution' }
+    };
+    text = text.replace(/^&gt; \[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*\n((?:^&gt; .*\n?)+)/gim, function(_, kind, bodyLines) {
+      const info = alertTypes[kind.toUpperCase()] || alertTypes.NOTE;
+      const body = bodyLines.replace(/^&gt; ?/gim, '').trim();
+      return `<div class="gfm-alert ${info.cls}"><div class="gfm-alert-title">${info.label}</div><p>${formatInline(body)}</p></div>`;
+    });
+
+    // Headings
+    const slugify = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    text = text.replace(/^#### (.*$)/gim, (_, t) => `<h4 id="${slugify(t)}">${formatInline(t)}</h4>`);
+    text = text.replace(/^### (.*$)/gim, (_, t) => `<h3 id="${slugify(t)}">${formatInline(t)}</h3>`);
+    text = text.replace(/^## (.*$)/gim, (_, t) => `<h2 id="${slugify(t)}">${formatInline(t)}</h2>`);
+    text = text.replace(/^# (.*$)/gim, (_, t) => `<h1 id="${slugify(t)}">${formatInline(t)}</h1>`);
+
+    // Horizontal rules
+    text = text.replace(/^---+\s*$/gm, '<hr>');
+
+    // Blockquotes
+    text = text.replace(/^&gt; (.*$)/gim, (_, b) => `<blockquote>${formatInline(b)}</blockquote>`);
+
+    // Unordered & Ordered Lists
+    text = text.replace(/^(?:[ \t]*[\-\*]\s+.+\n?)+/gm, function(block) {
+      const items = block.trim().split('\n').map(l => l.replace(/^[ \t]*[\-\*]\s+/, '').trim());
+      return '<ul>' + items.map(i => `<li>${formatInline(i)}</li>`).join('') + '</ul>\n';
+    });
+
+    // Paragraphs
+    text = text.split(/\n{2,}/).map(block => {
+      block = block.trim();
+      if (!block) return '';
+      if (/^(<h[1-4]|<pre|<div|<ul|<ol|<table|<blockquote|<hr|@@CODEBLOCK_)/.test(block)) {
+        return block;
+      }
+      return `<p>${formatInline(block)}</p>`;
+    }).join('\n\n');
+
+    // Restore code blocks
+    text = text.replace(/@@CODEBLOCK_(\d+)@@/g, (_, idx) => codeBlocks[Number(idx)]);
+    return text;
+  }
+
+  function formatInline(str) {
+    return str
+      .replace(/`([^`]+)`/g, '<code>$1</code>')
+      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/\*([^*]+)\*/g, '<em>$1</em>')
+      .replace(/\[([^\]]+)\]\(([^)]+)\)/g, function(_, label, href) {
+        if ((href.endsWith('.md') || href.endsWith('.toml')) && !href.startsWith('http')) {
+          return `<a href="javascript:loadDoc('${href}')">${label}</a>`;
+        }
+        return `<a href="${href}" target="_blank" rel="noopener">${label}</a>`;
+      });
+  }
+
+  function updateNavFolderStates() {
+    document.querySelectorAll('.docs-folder').forEach(folder => {
+      const activeChild = folder.querySelector('button.active');
+      const hasActive = !!activeChild;
+      folder.classList.toggle('has-active', hasActive);
+      const pill = folder.querySelector('.folder-active-pill');
+      if (pill) {
+        pill.textContent = activeChild ? ` · ${activeChild.textContent.trim()}` : '';
+      }
+    });
+  }
+
+  async function loadDoc(filePath) {
+    state.currentDoc = filePath;
+    document.querySelectorAll('#docsFileList button').forEach(b => {
+      b.classList.toggle('active', b.dataset.file === filePath);
+    });
+    updateNavFolderStates();
+
+    // In dropdown mode, close the dropdown when a file is selected
+    if (isDocsNavDropdown()) {
+      document.querySelectorAll('.docs-folder').forEach(f => {
+        f.open = false;
+      });
+    }
+
+    const contentDiv = document.getElementById('docContent');
+    contentDiv.innerHTML = `<p style="color:var(--text-muted)">Loading ${filePath}...</p>`;
+
+    try {
+      const resp = await fetch(filePath);
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const text = await resp.text();
+      state.docs[filePath] = text;
+      contentDiv.innerHTML = renderMarkdown(text, filePath);
+      buildTOC(contentDiv);
+    } catch (e) {
+      contentDiv.innerHTML = `
+        <div class="gfm-alert warning">
+          <div class="gfm-alert-title">⚠️ Document Unavailable</div>
+          <p>Could not load <code>${filePath}</code> (${e.message}).</p>
+        </div>
+      `;
+    }
+  }
+
+  function buildTOC(container) {
+    const headings = container.querySelectorAll('h2, h3');
+    const tocList = document.getElementById('tocList');
+    tocList.innerHTML = '';
+    headings.forEach((h, idx) => {
+      if (!h.id) h.id = 'section-' + idx;
+      const li = document.createElement('li');
+      li.style.marginLeft = h.tagName === 'H3' ? '0.65rem' : '0';
+      const a = document.createElement('a');
+      a.href = '#' + h.id;
+      a.textContent = h.textContent;
+      li.appendChild(a);
+      tocList.appendChild(li);
+    });
+  }
+
+  function bindDocsListEvents() {
+    document.querySelectorAll('#docsFileList button[data-file]').forEach(b => {
+      b.onclick = (e) => {
+        e.stopPropagation();
+        loadDoc(b.dataset.file);
+      };
+    });
+    document.querySelectorAll('.docs-folder').forEach(f => {
+      f.addEventListener('toggle', () => {
+        requestAnimationFrame(updateStackedTocOffset);
+      });
+    });
+  }
+  bindDocsListEvents();
+
+  function buildDocsNav(files) {
+    const rootItems = [];
+    const folders = {};
+
+    files.forEach(f => {
+      if (f === 'README.md' || f === '.ws/config.toml') {
+        rootItems.push({ file: f, name: f });
+        return;
+      }
+      if (f.startsWith('docs/')) {
+        const rest = f.slice(5);
+        const slashIdx = rest.indexOf('/');
+        if (slashIdx !== -1) {
+          const folderName = rest.slice(0, slashIdx);
+          const fileName = rest.slice(slashIdx + 1);
+          if (!folders[folderName]) folders[folderName] = [];
+          folders[folderName].push({ file: f, name: fileName });
+          return;
+        }
+        rootItems.push({ file: f, name: f });
+        return;
+      }
+      const slashIdx = f.indexOf('/');
+      if (slashIdx !== -1) {
+        const folderName = f.slice(0, slashIdx);
+        const fileName = f.slice(slashIdx + 1);
+        if (!folders[folderName]) folders[folderName] = [];
+        folders[folderName].push({ file: f, name: fileName });
+        return;
+      }
+      rootItems.push({ file: f, name: f });
+    });
+
+    const topFiles = rootItems.filter(item => item.file !== '.ws/config.toml');
+    const bottomFiles = rootItems.filter(item => item.file === '.ws/config.toml');
+
+    let html = '';
+    topFiles.forEach(item => {
+      const active = item.file === state.currentDoc ? 'active' : '';
+      html += `<li class="docs-file-item"><button class="${active}" data-file="${item.file}">${item.name}</button></li>`;
+    });
+
+    Object.keys(folders).sort().forEach(folderName => {
+      const list = folders[folderName];
+      const hasActive = list.some(item => item.file === state.currentDoc);
+      const activeItem = list.find(item => item.file === state.currentDoc);
+      // All folders start collapsed so child files stay behind the folder menu until clicked
+      const isOpen = false;
+      const activeLabel = activeItem ? ` · ${activeItem.name}` : '';
+
+      html += `<li class="docs-folder-item">
+        <details class="docs-folder${hasActive ? ' has-active' : ''}" data-folder="${folderName}" ${isOpen ? 'open' : ''}>
+          <summary class="docs-folder-summary" title="${folderName}">
+            <span class="folder-main"><span class="folder-icon">📁</span> <span class="folder-title">${folderName}</span><span class="folder-active-pill">${activeLabel}</span></span>
+            <span class="folder-meta"><span class="folder-count">${list.length}</span><span class="folder-caret">▾</span></span>
+          </summary>
+          <ul class="docs-folder-children">
+            ${list.map(item => {
+              const active = item.file === state.currentDoc ? 'active' : '';
+              return `<li class="docs-file-item"><button class="${active}" data-file="${item.file}" title="${item.file}">${item.name}</button></li>`;
+            }).join('')}
+          </ul>
+        </details>
+      </li>`;
+    });
+
+    bottomFiles.forEach(item => {
+      const active = item.file === state.currentDoc ? 'active' : '';
+      html += `<li class="docs-file-item"><button class="${active}" data-file="${item.file}">${item.name}</button></li>`;
+    });
+
+    return html;
+  }
+
+  async function discoverDocsList() {
+    try {
+      const res = await fetch('/api/v1/docs');
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      if (Array.isArray(data.files) && data.files.length > 0) {
+        const listEl = document.getElementById('docsFileList');
+        listEl.innerHTML = buildDocsNav(data.files);
+        bindDocsListEvents();
+        updateNavFolderStates();
+        requestAnimationFrame(updateStackedTocOffset);
+      }
+    } catch (_) {
+      const fallbackFiles = [
+        'README.md',
+        'docs/LUA_API.md',
+        'docs/readme-options/01-craftsperson-note.md',
+        'docs/readme-options/02-unix-manpage.md',
+        'docs/readme-options/03-practical-developer.md',
+        'docs/readme-options/04-laptop-to-homelab.md',
+        'docs/readme-options/05-problem-solution.md',
+        'docs/readme-options/06-visual-tour.md',
+        'docs/readme-options/07-cookbook-cheatsheet.md',
+        'docs/readme-options/08-security-isolation.md',
+        'docs/readme-options/09-portable-toolchain.md',
+        'docs/readme-options/10-modern-oss.md',
+        'docs/readme-options/README.md',
+        '.ws/config.toml'
+      ];
+      const listEl = document.getElementById('docsFileList');
+      if (listEl) {
+        listEl.innerHTML = buildDocsNav(fallbackFiles);
+        bindDocsListEvents();
+        updateNavFolderStates();
+        requestAnimationFrame(updateStackedTocOffset);
+      }
+    }
+  }
+  discoverDocsList();
+
+  document.getElementById('docSearch').addEventListener('input', (e) => {
+    const q = e.target.value.toLowerCase().trim();
+    // 1. Filter standalone file items
+    document.querySelectorAll('#docsFileList > li.docs-file-item').forEach(li => {
+      const btn = li.querySelector('button');
+      const text = (btn ? btn.dataset.file + ' ' + btn.textContent : '').toLowerCase();
+      li.style.display = !q || text.includes(q) ? '' : 'none';
+    });
+    // 2. Filter folder items and their children
+    document.querySelectorAll('#docsFileList > li.docs-folder-item').forEach(li => {
+      const folder = li.querySelector('.docs-folder');
+      const folderTitle = (li.querySelector('.folder-title')?.textContent || '').toLowerCase();
+      let matchCount = 0;
+      li.querySelectorAll('.docs-folder-children li.docs-file-item').forEach(childLi => {
+        const btn = childLi.querySelector('button');
+        const childText = (btn ? btn.dataset.file + ' ' + btn.textContent : '').toLowerCase();
+        const matches = !q || childText.includes(q) || folderTitle.includes(q);
+        childLi.style.display = matches ? '' : 'none';
+        if (matches) matchCount++;
+      });
+      if (!q) {
+        li.style.display = '';
+        folder.open = false;
+      } else {
+        li.style.display = matchCount > 0 ? '' : 'none';
+        if (matchCount > 0) folder.open = true;
+      }
+    });
+    requestAnimationFrame(updateStackedTocOffset);
+  });
+
+  // Live Status & Security Polling
+  async function fetchLiveStatus() {
+    try {
+      const res = await fetch('/api/v1/status');
+      if (res.ok) {
+        const data = await res.json();
+        window.lastLiveStatus = data;
+        document.getElementById('serverNotice').style.display = 'block';
+
+        const wsDir = data.workspace_dir || '.';
+        const shortWs = wsDir.split('/').filter(Boolean).pop() || 'workspace';
+        const cntName = data.container || 'ws-container';
+        const isRunning = !!data.running;
+        const statusText = isRunning ? '● RUNNING' : '○ STOPPED';
+        const statusBadgeClass = isRunning ? 'badge badge-ok' : 'badge badge-warn';
+
+        // 1. Persistent Header Target Pill
+        const pWs = document.getElementById('targetPillWorkspace');
+        if (pWs) { pWs.innerText = shortWs; if (pWs.parentElement) pWs.parentElement.title = `Workspace: ${wsDir}`; }
+        const pCnt = document.getElementById('targetPillContainer');
+        if (pCnt) { pCnt.innerText = cntName; }
+        const pStat = document.getElementById('targetPillStatus');
+        if (pStat) { pStat.innerText = statusText; pStat.className = `target-pill-badge badge ${statusBadgeClass}`; }
+        const pMeta = document.getElementById('targetPillMeta');
+        if (pMeta) { pMeta.innerText = `profile: ${data.profile || 'default'} · ${data.runtime || 'spod'}`; }
+
+        // 2. Dashboard Hero Banner
+        const heroCnt = document.getElementById('heroTargetContainer');
+        if (heroCnt) heroCnt.innerText = cntName;
+        const heroStat = document.getElementById('heroTargetStatus');
+        if (heroStat) { heroStat.innerText = statusText; heroStat.className = statusBadgeClass; }
+        const heroRt = document.getElementById('heroTargetRuntime');
+        if (heroRt) heroRt.innerText = `${data.runtime || 'spod'} ${data.spod_version || ''}`.trim();
+        const heroOs = document.getElementById('heroTargetOS');
+        if (heroOs) heroOs.innerText = `${data.os || 'Linux'} (${data.arch || 'x86_64'})`;
+        const heroWs = document.getElementById('heroTargetWorkspace');
+        if (heroWs) heroWs.innerText = wsDir;
+        const heroProf = document.getElementById('heroTargetProfile');
+        if (heroProf) heroProf.innerText = data.profile || 'default';
+        const heroHome = document.getElementById('heroTargetHomeMode');
+        if (heroHome) heroHome.innerText = data.home_mode || 'isolated';
+
+        // 3. Config Ribbon
+        const cfgCnt = document.getElementById('cfgTargetContainer');
+        if (cfgCnt) cfgCnt.innerText = cntName;
+        const cfgStat = document.getElementById('cfgTargetStatusText');
+        if (cfgStat) cfgStat.innerText = isRunning ? 'RUNNING' : 'STOPPED';
+        const cfgWs = document.getElementById('cfgTargetWorkspace');
+        if (cfgWs) cfgWs.innerText = wsDir;
+        const cfgProf = document.getElementById('cfgTargetProfile');
+        if (cfgProf) cfgProf.innerText = data.profile || 'default';
+
+        // 4. Terminal Ribbon & Title
+        const termCnt = document.getElementById('termTargetContainer');
+        if (termCnt) termCnt.innerText = cntName;
+        const termStat = document.getElementById('termTargetStatusBadge');
+        if (termStat) { termStat.innerText = statusText; termStat.className = statusBadgeClass; }
+        const termWs = document.getElementById('termTargetWorkspace');
+        if (termWs) termWs.innerText = wsDir;
+        const termHead = document.getElementById('termHeaderLabel');
+        if (termHead) termHead.innerText = `ws container console — LIVE PTY: ${cntName} (/workspace)`;
+
+        // 5. Logs Ribbon
+        const logsWs = document.getElementById('logsTargetWorkspace');
+        if (logsWs) logsWs.innerText = shortWs;
+        const logsCnt = document.getElementById('logsTargetContainer');
+        if (logsCnt) logsCnt.innerText = cntName;
+
+        // 6. Docs Sidebar Indicator
+        const docsWs = document.getElementById('docsTargetWorkspace');
+        if (docsWs) docsWs.innerText = shortWs;
+        if (data.workspace_dir) document.getElementById('liveWorkspaceDir').innerText = data.workspace_dir;
+        if (data.version) document.getElementById('versionBadge').innerText = `${data.version} · spod ${data.spod_version || ''}`.trim();
+        if (data.container) document.getElementById('containerName').innerText = data.container;
+        if (data.runtime) document.getElementById('runtimeEngine').innerText = data.runtime;
+        if (data.os && data.arch) document.getElementById('osArch').innerText = `${data.os} / ${data.arch}`;
+        if (data.sandbox) {
+          document.getElementById('sandboxMode').innerText = data.sandbox;
+          const cfgSb = document.getElementById('cfgSandbox');
+          if (cfgSb && !cfgSb.dataset.userEdited) cfgSb.value = data.sandbox;
+        }
+        if (data.exposure) {
+          document.getElementById('exposureMode').innerText = `${data.exposure} (${data.exposure === 'lan' ? '0.0.0.0' : '127.0.0.1'})`;
+          const cfgExp = document.getElementById('cfgExposure');
+          if (cfgExp && !cfgExp.dataset.userEdited) cfgExp.value = data.exposure;
+        }
+        if (data.network_mode) document.getElementById('networkMode').innerText = data.network_mode;
+        if (data.home_mode) {
+          let hmText = data.home_mode;
+          if (data.volume_path && data.home_mount) {
+            hmText = `${data.home_mode} (${data.volume_path} -> ${data.home_mount})`;
+          } else if (data.home_mount) {
+            hmText = `${data.home_mode} (-> ${data.home_mount})`;
+          }
+          document.getElementById('homeMode').innerText = hmText;
+        }
+        if (data.status) {
+          const badge = document.getElementById('statusBadge');
+          badge.innerText = data.status;
+          badge.className = data.running ? 'badge badge-ok' : 'badge badge-warn';
+        }
+        if (Array.isArray(data.services) && data.services.length > 0) {
+          const tbody = document.getElementById('servicesTableBody');
+          tbody.innerHTML = data.services.map(s => {
+            const cleanDesc = (s.description || '-').replace(/\s*\(:[0-9]+\)\s*$/, '').replace(/\s*\(port:\s*[0-9]+\)\s*$/, '');
+            const accessUrl = s.access_url || (s.port ? `http://${s.exposure === 'lan' ? '0.0.0.0' : '127.0.0.1'}:${String(s.port).replace(/^:/, '')}/` : '-');
+            return `
+            <tr>
+              <td><strong>${s.name}</strong></td>
+              <td><code>${accessUrl}</code></td>
+              <td><span class="badge badge-info">${s.exposure || 'localhost'}</span></td>
+              <td>${cleanDesc}</td>
+              <td><code>${Array.isArray(s.data_paths) && s.data_paths.length ? s.data_paths.join(', ') : '-'}</code></td>
+              <td><span class="badge ${s.running ? 'badge-ok' : (s.enabled ? 'badge-info' : 'badge-warn')}">${s.running ? 'Running' : (s.enabled ? 'Enabled' : 'Disabled')}</span></td>
+            </tr>
+          `}).join('');
+        }
+        updateConfigPreview();
+      }
+      const secRes = await fetch('/api/v1/security');
+      if (secRes.ok) {
+        const rep = await secRes.json();
+        if (rep.isolation_type) document.getElementById('isolationBoundary').innerText = rep.isolation_type;
+        const badge = document.getElementById('auditSummaryBadge');
+        badge.innerText = rep.passed ? 'Passed' : 'Attention';
+        badge.className = rep.passed ? 'badge badge-ok' : 'badge badge-danger';
+        if (Array.isArray(rep.findings) && rep.findings.length > 0) {
+          const list = document.getElementById('auditChecklist');
+          list.innerHTML = rep.findings.map(f => {
+            const bCls = f.severity === 'ok' ? 'badge-ok' : (f.severity === 'high' ? 'badge-danger' : (f.severity === 'warn' ? 'badge-warn' : 'badge-info'));
+            return `
+              <div style="display:flex; justify-content:space-between; align-items:center; padding:0.55rem 0.75rem; background:var(--code-bg); border-radius:var(--radius-sm);">
+                <span>[${f.severity.toUpperCase()}] ${f.summary}</span>
+                <span class="badge ${bCls}">${f.severity.toUpperCase()}</span>
+              </div>
+            `;
+          }).join('');
+        }
+      }
+    } catch (_) {
+      document.getElementById('serverNotice').style.display = 'none';
+    }
+  }
+  document.getElementById('btnRefreshStatus').addEventListener('click', fetchLiveStatus);
+
+  async function triggerContainerAction(action) {
+    try {
+      const res = await fetch('/api/v1/action', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action })
+      });
+      await fetchLiveStatus();
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        alert(`Action "${action}" failed: ${err.error || res.statusText}`);
+      }
+    } catch (e) {
+      alert(`Could not reach ws web server: ${e.message}`);
+    }
+  }
+  document.getElementById('btnStartContainer').addEventListener('click', () => triggerContainerAction('start'));
+  document.getElementById('btnStopContainer').addEventListener('click', () => triggerContainerAction('stop'));
+
+  // Config Generator Updates
+  function updateConfigPreview() {
+    const statusData = window.lastLiveStatus || {};
+    const profile = document.getElementById('cfgTargetProfile')?.innerText?.trim() || statusData.profile || 'default';
+    const exposure = document.getElementById('cfgExposure').value;
+    const sandbox = document.getElementById('cfgSandbox').value;
+    const items = [
+      { id: 'cfgForgejo', portId: 'portForgejo', name: 'forgejo' },
+      { id: 'cfgBorg', portId: 'portBorg', name: 'borg-sshd' },
+      { id: 'cfgOllama', portId: 'portOllama', name: 'ollama' },
+      { id: 'cfgSccache', portId: 'portSccache', name: 'sccache' },
+      { id: 'cfgRegistry', portId: 'portRegistry', name: 'registry' },
+      { id: 'cfgSites', portId: 'portSites', name: 'sites' },
+      { id: 'cfgWeb', portId: 'portWeb', name: 'web' }
+    ];
+
+    let toml = `# Generated Declarative Workspace Configuration\nversion = "1"\ndefault_profile = "${profile}"\n\n[security]\ndefault_exposure = "${exposure}"\nsandbox = "${sandbox}"\n\n`;
+
+    if (profile !== 'default') {
+      const osId = statusData.os_id || 'ubuntu';
+      const cntName = statusData.container || ('ws-' + profile);
+      toml += `[profiles.${profile}]\nos = "${osId}"\ncontainer_name = "${cntName}"\n\n`;
+    }
+
+    items.forEach(item => {
+      if (document.getElementById(item.id)?.checked) {
+        const portVal = document.getElementById(item.portId)?.value?.trim() || '8080';
+        toml += `[modules.${item.name}]\nenabled = true\nport = "${portVal}"\nexposure = "${exposure}"\n\n`;
+      }
+    });
+    document.getElementById('configPreview').innerText = toml.trim();
+  }
+  ['cfgForgejo', 'cfgBorg', 'cfgOllama', 'cfgSccache', 'cfgRegistry', 'cfgSites', 'cfgWeb',
+   'portForgejo', 'portBorg', 'portOllama', 'portSccache', 'portRegistry', 'portSites', 'portWeb',
+   'cfgExposure', 'cfgSandbox'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.addEventListener('change', () => { el.dataset.userEdited = '1'; updateConfigPreview(); });
+      el.addEventListener('input', () => { el.dataset.userEdited = '1'; updateConfigPreview(); });
+    }
+  });
+  updateConfigPreview();
+
+  const btnSaveConfig = document.getElementById('btnSaveConfig');
+  if (btnSaveConfig) {
+    btnSaveConfig.addEventListener('click', async () => {
+      const exposure = document.getElementById('cfgExposure').value;
+      const sandbox = document.getElementById('cfgSandbox').value;
+      const items = [
+        { id: 'cfgForgejo', portId: 'portForgejo', name: 'forgejo' },
+        { id: 'cfgBorg', portId: 'portBorg', name: 'borg-sshd' },
+        { id: 'cfgOllama', portId: 'portOllama', name: 'ollama' },
+        { id: 'cfgSccache', portId: 'portSccache', name: 'sccache' },
+        { id: 'cfgRegistry', portId: 'portRegistry', name: 'registry' },
+        { id: 'cfgSites', portId: 'portSites', name: 'sites' },
+        { id: 'cfgWeb', portId: 'portWeb', name: 'web' }
+      ];
+      const modules = {};
+      items.forEach(item => {
+        const cb = document.getElementById(item.id);
+        const pt = document.getElementById(item.portId);
+        if (cb && pt) {
+          modules[item.name] = {
+            enabled: cb.checked,
+            port: pt.value.trim(),
+            exposure
+          };
+        }
+      });
+      try {
+        btnSaveConfig.innerText = 'Saving...';
+        const res = await fetch('/api/v1/config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ default_exposure: exposure, sandbox, modules })
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.error || res.statusText);
+        }
+        btnSaveConfig.innerText = '✓ Saved!';
+        await fetchLiveStatus();
+        setTimeout(() => { btnSaveConfig.innerText = '💾 Save to .ws/config.toml'; }, 1800);
+      } catch (e) {
+        btnSaveConfig.innerText = '💾 Save to .ws/config.toml';
+        alert(`Failed to save config: ${e.message}`);
+      }
+    });
+  }
+
+  document.getElementById('btnCopyConfig').addEventListener('click', () => {
+    navigator.clipboard.writeText(document.getElementById('configPreview').innerText);
+    const btn = document.getElementById('btnCopyConfig');
+    btn.innerText = 'Copied!';
+    setTimeout(() => btn.innerText = '📋 Copy TOML', 1500);
+  });
+
+  // Container Terminal & Live PTY WebSocket Console
+  const termOutput = document.getElementById('termOutput');
+  const termInput = document.getElementById('termInput');
+  const btnClearTerm = document.getElementById('btnClearTerm');
+  const btnTogglePtySession = document.getElementById('btnTogglePtySession');
+  const btnSendCtrlC = document.getElementById('btnSendCtrlC');
+  const termHeaderLabel = document.getElementById('termHeaderLabel');
+  const execModeBadge = document.getElementById('execModeBadge');
+
+  // Command History State (persisted in sessionStorage)
+  const cmdHistory = JSON.parse(sessionStorage.getItem('ws-cmd-history') || '[]');
+  let historyIdx = cmdHistory.length;
+  let draftInput = '';
+
+  function recordHistory(cmd) {
+    if (!cmd) return;
+    if (cmdHistory.length === 0 || cmdHistory[cmdHistory.length - 1] !== cmd) {
+      cmdHistory.push(cmd);
+      if (cmdHistory.length > 200) cmdHistory.shift();
+      try { sessionStorage.setItem('ws-cmd-history', JSON.stringify(cmdHistory)); } catch (_) {}
+    }
+    historyIdx = cmdHistory.length;
+    draftInput = '';
+  }
+
+  // Live PTY WebSocket State & True 2D VT100/ANSI Screen Buffer Emulation
+  let ptySocket = null;
+
+  class VT100Emulator {
+    constructor(cols = 120, rows = 34) {
+      this.cols = cols;
+      this.rows = rows;
+      this.reset();
+    }
+
+    reset() {
+      this.scrollback = [];
+      this.altMode = false;
+      this.savedScrollback = [];
+      this.savedGrid = null;
+      this.savedRow = 0;
+      this.savedCol = 0;
+      this.grid = this.makeGrid();
+      this.row = 0;
+      this.col = 0;
+      this.savedCursor = { row: 0, col: 0 };
+      this.scrollTop = 0;
+      this.scrollBottom = this.rows - 1;
+      this.pending = '';
+    }
+
+    makeRow() {
+      return new Array(this.cols).fill(' ');
+    }
+
+    makeGrid() {
+      const g = [];
+      for (let r = 0; r < this.rows; r++) g.push(this.makeRow());
+      return g;
+    }
+
+    resize(newCols, newRows) {
+      newCols = Math.max(20, Math.min(500, Math.floor(newCols)));
+      newRows = Math.max(8, Math.min(200, Math.floor(newRows)));
+      if (newCols === this.cols && newRows === this.rows) return false;
+
+      const adjustGrid = (oldGrid) => {
+        if (!oldGrid) return null;
+        const next = [];
+        for (let r = 0; r < newRows; r++) {
+          const rowArr = new Array(newCols).fill(' ');
+          if (r < oldGrid.length) {
+            const src = oldGrid[r];
+            for (let c = 0; c < Math.min(newCols, src.length); c++) {
+              rowArr[c] = src[c];
+            }
+          }
+          next.push(rowArr);
+        }
+        return next;
+      };
+
+      this.grid = adjustGrid(this.grid);
+      this.savedGrid = adjustGrid(this.savedGrid);
+      this.cols = newCols;
+      this.rows = newRows;
+      this.row = Math.min(this.row, this.rows - 1);
+      this.col = Math.min(this.col, this.cols - 1);
+      this.scrollTop = 0;
+      this.scrollBottom = this.rows - 1;
+      return true;
+    }
+
+    scrollUp(n = 1) {
+      for (let i = 0; i < n; i++) {
+        const topLine = this.grid[this.scrollTop].join('').replace(/\s+$/, '');
+        if (!this.altMode && this.scrollTop === 0) {
+          this.scrollback.push(topLine);
+          if (this.scrollback.length > 600) this.scrollback.shift();
+        }
+        for (let r = this.scrollTop; r < this.scrollBottom; r++) {
+          this.grid[r] = this.grid[r + 1];
+        }
+        this.grid[this.scrollBottom] = this.makeRow();
+      }
+    }
+
+    scrollDown(n = 1) {
+      for (let i = 0; i < n; i++) {
+        for (let r = this.scrollBottom; r > this.scrollTop; r--) {
+          this.grid[r] = this.grid[r - 1];
+        }
+        this.grid[this.scrollTop] = this.makeRow();
+      }
+    }
+
+    lineFeed() {
+      if (this.row === this.scrollBottom) {
+        this.scrollUp(1);
+      } else if (this.row < this.rows - 1) {
+        this.row++;
+      }
+    }
+
+    reverseIndex() {
+      if (this.row === this.scrollTop) {
+        this.scrollDown(1);
+      } else if (this.row > 0) {
+        this.row--;
+      }
+    }
+
+    putChar(ch) {
+      if (this.col >= this.cols) {
+        this.col = 0;
+        this.lineFeed();
+      }
+      if (this.row >= 0 && this.row < this.rows && this.col >= 0 && this.col < this.cols) {
+        this.grid[this.row][this.col] = ch;
+      }
+      this.col++;
+    }
+
+    enterAltScreen() {
+      if (this.altMode) return;
+      this.altMode = true;
+      this.savedGrid = this.grid.map(r => r.slice());
+      this.savedRow = this.row;
+      this.savedCol = this.col;
+      this.grid = this.makeGrid();
+      this.row = 0;
+      this.col = 0;
+      this.scrollTop = 0;
+      this.scrollBottom = this.rows - 1;
+    }
+
+    exitAltScreen() {
+      if (!this.altMode) return;
+      this.altMode = false;
+      if (this.savedGrid) {
+        this.grid = this.savedGrid;
+        this.row = this.savedRow;
+        this.col = this.savedCol;
+        this.savedGrid = null;
+      } else {
+        this.grid = this.makeGrid();
+        this.row = 0;
+        this.col = 0;
+      }
+      this.scrollTop = 0;
+      this.scrollBottom = this.rows - 1;
+    }
+
+    handleCSI(paramsStr, finalChar) {
+      const priv = paramsStr.startsWith('?');
+      const cleanParams = priv ? paramsStr.slice(1) : paramsStr;
+      const parts = cleanParams.length ? cleanParams.split(';').map(x => parseInt(x, 10) || 0) : [];
+      const p0 = parts[0] || 0;
+      const p1 = parts[1] || 0;
+
+      if (priv) {
+        if (finalChar === 'h') {
+          if (parts.includes(1049) || parts.includes(1047) || parts.includes(47)) {
+            this.enterAltScreen();
+          }
+        } else if (finalChar === 'l') {
+          if (parts.includes(1049) || parts.includes(1047) || parts.includes(47)) {
+            this.exitAltScreen();
+          }
+        }
+        return;
+      }
+
+      switch (finalChar) {
+        case 'H':
+        case 'f': {
+          const r = (p0 || 1) - 1;
+          const c = (p1 || 1) - 1;
+          this.row = Math.max(0, Math.min(this.rows - 1, r));
+          this.col = Math.max(0, Math.min(this.cols - 1, c));
+          break;
+        }
+        case 'A':
+          this.row = Math.max(this.scrollTop, this.row - (p0 || 1));
+          break;
+        case 'B':
+          this.row = Math.min(this.scrollBottom, this.row + (p0 || 1));
+          break;
+        case 'C':
+          this.col = Math.min(this.cols - 1, this.col + (p0 || 1));
+          break;
+        case 'D':
+          this.col = Math.max(0, this.col - (p0 || 1));
+          break;
+        case 'E':
+          this.row = Math.min(this.scrollBottom, this.row + (p0 || 1));
+          this.col = 0;
+          break;
+        case 'F':
+          this.row = Math.max(this.scrollTop, this.row - (p0 || 1));
+          this.col = 0;
+          break;
+        case 'G':
+        case '`':
+          this.col = Math.max(0, Math.min(this.cols - 1, (p0 || 1) - 1));
+          break;
+        case 'd':
+          this.row = Math.max(0, Math.min(this.rows - 1, (p0 || 1) - 1));
+          break;
+        case 'J': {
+          if (p0 === 2 || p0 === 3) {
+            this.grid = this.makeGrid();
+            if (p0 === 3) this.scrollback = [];
+          } else if (p0 === 0) {
+            for (let c = this.col; c < this.cols; c++) this.grid[this.row][c] = ' ';
+            for (let r = this.row + 1; r < this.rows; r++) this.grid[r] = this.makeRow();
+          } else if (p0 === 1) {
+            for (let r = 0; r < this.row; r++) this.grid[r] = this.makeRow();
+            for (let c = 0; c <= this.col && c < this.cols; c++) this.grid[this.row][c] = ' ';
+          }
+          break;
+        }
+        case 'K': {
+          if (p0 === 0) {
+            for (let c = this.col; c < this.cols; c++) this.grid[this.row][c] = ' ';
+          } else if (p0 === 1) {
+            for (let c = 0; c <= this.col && c < this.cols; c++) this.grid[this.row][c] = ' ';
+          } else if (p0 === 2) {
+            this.grid[this.row] = this.makeRow();
+          }
+          break;
+        }
+        case 'L': {
+          const count = p0 || 1;
+          for (let i = 0; i < count; i++) {
+            for (let r = this.scrollBottom; r > this.row; r--) {
+              this.grid[r] = this.grid[r - 1];
+            }
+            this.grid[this.row] = this.makeRow();
+          }
+          break;
+        }
+        case 'M': {
+          const count = p0 || 1;
+          for (let i = 0; i < count; i++) {
+            for (let r = this.row; r < this.scrollBottom; r++) {
+              this.grid[r] = this.grid[r + 1];
+            }
+            this.grid[this.scrollBottom] = this.makeRow();
+          }
+          break;
+        }
+        case 'P': {
+          const count = p0 || 1;
+          this.grid[this.row].splice(this.col, count);
+          while (this.grid[this.row].length < this.cols) this.grid[this.row].push(' ');
+          break;
+        }
+        case '@': {
+          const count = p0 || 1;
+          for (let i = 0; i < count; i++) this.grid[this.row].splice(this.col, 0, ' ');
+          this.grid[this.row].length = this.cols;
+          break;
+        }
+        case 'X': {
+          const count = p0 || 1;
+          for (let c = this.col; c < Math.min(this.cols, this.col + count); c++) {
+            this.grid[this.row][c] = ' ';
+          }
+          break;
+        }
+        case 'S':
+          this.scrollUp(p0 || 1);
+          break;
+        case 'T':
+          this.scrollDown(p0 || 1);
+          break;
+        case 'r': {
+          const top = (p0 || 1) - 1;
+          const bot = (p1 || this.rows) - 1;
+          if (top >= 0 && bot < this.rows && top < bot) {
+            this.scrollTop = top;
+            this.scrollBottom = bot;
+            this.row = 0;
+            this.col = 0;
+          }
+          break;
+        }
+        case 's':
+          this.savedCursor = { row: this.row, col: this.col };
+          break;
+        case 'u':
+          this.row = this.savedCursor.row;
+          this.col = this.savedCursor.col;
+          break;
+      }
+    }
+
+    write(chunk) {
+      const data = this.pending + chunk;
+      this.pending = '';
+      let i = 0;
+      const len = data.length;
+
+      while (i < len) {
+        const ch = data[i];
+        if (ch === '\x1b') {
+          if (i + 1 >= len) {
+            this.pending = data.slice(i);
+            break;
+          }
+          const next = data[i + 1];
+          if (next === '[') {
+            // CSI sequence: ESC [ <params> <final>
+            let j = i + 2;
+            while (j < len && data.charCodeAt(j) >= 0x20 && data.charCodeAt(j) <= 0x3f) {
+              j++;
+            }
+            if (j >= len) {
+              this.pending = data.slice(i);
+              break;
+            }
+            const params = data.slice(i + 2, j);
+            const finalChar = data[j];
+            this.handleCSI(params, finalChar);
+            i = j + 1;
+            continue;
+          } else if (next === ']') {
+            // OSC sequence: ESC ] ... (BEL or ESC \)
+            let j = i + 2;
+            let closed = false;
+            while (j < len) {
+              if (data[j] === '\x07') {
+                closed = true;
+                j++;
+                break;
+              }
+              if (data[j] === '\x1b' && j + 1 < len && data[j + 1] === '\\') {
+                closed = true;
+                j += 2;
+                break;
+              }
+              j++;
+            }
+            if (!closed) {
+              this.pending = data.slice(i);
+              break;
+            }
+            i = j;
+            continue;
+          } else if (next === '(' || next === ')' || next === '*' || next === '+') {
+            if (i + 2 >= len) {
+              this.pending = data.slice(i);
+              break;
+            }
+            i += 3;
+            continue;
+          } else if (next === 'M') {
+            this.reverseIndex();
+            i += 2;
+            continue;
+          } else if (next === 'D') {
+            this.lineFeed();
+            i += 2;
+            continue;
+          } else if (next === 'E') {
+            this.col = 0;
+            this.lineFeed();
+            i += 2;
+            continue;
+          } else if (next === '7') {
+            this.savedCursor = { row: this.row, col: this.col };
+            i += 2;
+            continue;
+          } else if (next === '8') {
+            this.row = this.savedCursor.row;
+            this.col = this.savedCursor.col;
+            i += 2;
+            continue;
+          } else if (next === 'c') {
+            this.reset();
+            i += 2;
+            continue;
+          } else {
+            i += 2;
+            continue;
+          }
+        } else if (ch === '\r') {
+          this.col = 0;
+        } else if (ch === '\n' || ch === '\x0b' || ch === '\x0c') {
+          this.lineFeed();
+        } else if (ch === '\x08') {
+          if (this.col > 0) this.col--;
+        } else if (ch === '\t') {
+          const nextTab = (Math.floor(this.col / 8) + 1) * 8;
+          while (this.col < Math.min(this.cols, nextTab)) {
+            this.putChar(' ');
+          }
+        } else if (ch.charCodeAt(0) >= 0x20) {
+          this.putChar(ch);
+        }
+        i++;
+      }
+    }
+
+    render() {
+      const screenLines = this.grid.map(r => r.join('').replace(/\s+$/, ''));
+      if (this.altMode) {
+        // In alternate screen buffer (top, htop, less, vim), render the fixed 2D screen in place!
+        return screenLines.join('\n');
+      }
+      // Trim trailing blank lines below cursor in normal shell mode
+      let lastNonEmpty = this.row;
+      for (let r = this.rows - 1; r > this.row; r--) {
+        if (screenLines[r].length > 0) {
+          lastNonEmpty = r;
+          break;
+        }
+      }
+      const activeLines = screenLines.slice(0, lastNonEmpty + 1);
+      if (this.scrollback.length > 0) {
+        return this.scrollback.concat(activeLines).join('\n');
+      }
+      return activeLines.join('\n');
+    }
+  }
+
+  const vt100 = new VT100Emulator(120, 26);
+
+  function measureTerminalDimensions() {
+    const style = window.getComputedStyle(termOutput);
+    const padX = (parseFloat(style.paddingLeft) || 18) + (parseFloat(style.paddingRight) || 18);
+    const padY = (parseFloat(style.paddingTop) || 14) + (parseFloat(style.paddingBottom) || 14);
+    const availW = Math.max(200, termOutput.clientWidth - padX - 4);
+    const availH = Math.max(120, termOutput.clientHeight - padY - 4);
+
+    // Measure exact character cell size for the active monospace font
+    const probe = document.createElement('span');
+    probe.style.fontFamily = style.fontFamily;
+    probe.style.fontSize = style.fontSize;
+    probe.style.lineHeight = style.lineHeight;
+    probe.style.position = 'absolute';
+    probe.style.visibility = 'hidden';
+    probe.style.whiteSpace = 'pre';
+    probe.textContent = 'MMMMMMMMMM';
+    document.body.appendChild(probe);
+    const rect = probe.getBoundingClientRect();
+    document.body.removeChild(probe);
+
+    const charW = (rect.width / 10) || 8.1;
+    const lineH = parseFloat(style.lineHeight) || rect.height || 18.5;
+
+    const cols = Math.max(40, Math.floor(availW / charW));
+    const rows = Math.max(10, Math.floor(availH / lineH));
+    return { cols, rows };
+  }
+
+  function syncTerminalSize() {
+    if (state.activeTab !== 'tab-wasm') return;
+    const { cols, rows } = measureTerminalDimensions();
+    const changed = vt100.resize(cols, rows);
+    if (ptySocket && ptySocket.readyState === WebSocket.OPEN) {
+      if (changed) {
+        ptySocket.send(JSON.stringify({ type: 'resize', cols, rows }));
+        termHeaderLabel.innerText = `ws container console — LIVE PTY (${cols}×${rows})`;
+      }
+      termOutput.innerText = vt100.render();
+    }
+  }
+
+  if (typeof ResizeObserver !== 'undefined') {
+    const ro = new ResizeObserver(() => syncTerminalSize());
+    ro.observe(termOutput);
+  }
+  window.addEventListener('resize', syncTerminalSize);
+
+  function renderPtyStreamChunk(chunk) {
+    vt100.write(chunk);
+    termOutput.classList.toggle('alt-screen', vt100.altMode);
+    termOutput.innerText = vt100.render();
+    if (!vt100.altMode) {
+      termOutput.scrollTop = termOutput.scrollHeight;
+    } else {
+      termOutput.scrollTop = 0;
+    }
+  }
+
+  function sendPtyInput(data) {
+    if (ptySocket && ptySocket.readyState === WebSocket.OPEN) {
+      ptySocket.send(JSON.stringify({ type: 'input', data }));
+    }
+  }
+
+  function toggleLivePtySession() {
+    if (ptySocket && ptySocket.readyState === WebSocket.OPEN) {
+      ptySocket.close();
+      return;
+    }
+    const { cols, rows } = measureTerminalDimensions();
+    vt100.reset();
+    vt100.resize(cols, rows);
+    const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const wsUrl = `${proto}//${window.location.host}/api/v1/terminal/ws?cols=${cols}&rows=${rows}`;
+    termOutput.innerText = `[ws] Connecting to live container PTY shell (${cols}×${rows})...\n`;
+    try {
+      ptySocket = new WebSocket(wsUrl);
+    } catch (err) {
+      appendTerm(`Could not open WebSocket: ${err.message}`);
+      return;
+    }
+
+    ptySocket.onopen = () => {
+      const dim = measureTerminalDimensions();
+      vt100.resize(dim.cols, dim.rows);
+      btnTogglePtySession.innerText = '🔌 Disconnect PTY Shell';
+      btnSendCtrlC.style.display = 'inline-block';
+      termHeaderLabel.innerText = `ws container console — LIVE PTY (${dim.cols}×${dim.rows})`;
+      execModeBadge.innerText = 'Live PTY Connected';
+      execModeBadge.className = 'badge badge-ok';
+      termInput.placeholder = 'Live PTY connected: type commands + Enter, or click terminal body to type directly (top, q, Ctrl+C)...';
+      ptySocket.send(JSON.stringify({ type: 'resize', cols: dim.cols, rows: dim.rows }));
+    };
+
+    ptySocket.onmessage = async (ev) => {
+      let text = '';
+      if (typeof ev.data === 'string') {
+        text = ev.data;
+      } else if (ev.data instanceof Blob) {
+        text = await ev.data.text();
+      } else if (ev.data instanceof ArrayBuffer) {
+        text = new TextDecoder().decode(ev.data);
+      }
+      renderPtyStreamChunk(text);
+    };
+
+    ptySocket.onclose = () => {
+      ptySocket = null;
+      termOutput.classList.remove('alt-screen');
+      btnTogglePtySession.innerText = '⚡ Connect Live PTY Shell';
+      btnSendCtrlC.style.display = 'none';
+      termHeaderLabel.innerText = 'ws container console (PTY enabled)';
+      execModeBadge.innerText = 'Ready';
+      execModeBadge.className = 'badge badge-info';
+      termInput.placeholder = 'Run container shell command (↑/↓ for history, e.g. top, uname -a, ls -la /workspace)...';
+      termOutput.innerText += '\n[ws] Live PTY session closed.\n$ ';
+      termOutput.scrollTop = termOutput.scrollHeight;
+    };
+
+    ptySocket.onerror = () => {
+      appendTerm('WebSocket PTY connection failed (ensure container is running via `ws start` or `ws run`).');
+    };
+  }
+
+  btnTogglePtySession.addEventListener('click', toggleLivePtySession);
+  btnSendCtrlC.addEventListener('click', () => sendPtyInput('\x03'));
+
+  function clearTerminalOutput() {
+    vt100.reset();
+    if (ptySocket && ptySocket.readyState === WebSocket.OPEN) {
+      termOutput.innerText = '';
+      sendPtyInput('\x0c'); // Send Ctrl+L to redraw shell prompt
+    } else {
+      termOutput.innerText = '$ ';
+    }
+    termInput.focus();
+  }
+  btnClearTerm.addEventListener('click', clearTerminalOutput);
+
+  // Direct keystroke forwarding when user clicks on the terminal window while Live PTY is active
+  termOutput.addEventListener('keydown', (e) => {
+    if (!ptySocket || ptySocket.readyState !== WebSocket.OPEN) return;
+    if (e.ctrlKey && e.key.toLowerCase() === 'c') {
+      e.preventDefault();
+      sendPtyInput('\x03');
+      return;
+    }
+    if (e.ctrlKey && e.key.toLowerCase() === 'l') {
+      e.preventDefault();
+      clearTerminalOutput();
+      return;
+    }
+    const keyMap = {
+      Enter: '\r',
+      Backspace: '\x7f',
+      Tab: '\t',
+      Escape: '\x1b',
+      ArrowUp: '\x1b[A',
+      ArrowDown: '\x1b[B',
+      ArrowRight: '\x1b[C',
+      ArrowLeft: '\x1b[D'
+    };
+    if (keyMap[e.key]) {
+      e.preventDefault();
+      sendPtyInput(keyMap[e.key]);
+    } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      sendPtyInput(e.key);
+    }
+  });
+
+  function appendTerm(text) {
+    termOutput.innerText += text + '\n$ ';
+    termOutput.scrollTop = termOutput.scrollHeight;
+  }
+
+  async function handleTermCommand(cmd) {
+    const raw = cmd.trim();
+    const clean = raw.toLowerCase();
+    if (!raw) return;
+    recordHistory(raw);
+
+    if (clean === 'clear') {
+      clearTerminalOutput();
+      return;
+    }
+
+    // If Live PTY WebSocket is active, forward the command line directly into the PTY shell
+    if (ptySocket && ptySocket.readyState === WebSocket.OPEN) {
+      sendPtyInput(raw + '\r');
+      return;
+    }
+
+    termOutput.innerText += raw + '\n';
+
+    if (clean === 'help') {
+      appendTerm('Commands:\n  <any shell command> - Executed with a PTY inside the running container (e.g. `top`, `uname -a`, `ls -la`)\n  ↑ / ↓ Arrows        - Traverse previous command history\n  summary             - Output workspace & runtime capability summary\n  audit               - Run workspace security & isolation audit\n  modules             - List composable modules and default ports\n  clear               - Clear terminal output (or click 🧹 Clear)');
+      return;
+    }
+    if (clean === 'summary') {
+      try {
+        const res = await fetch('/api/v1/status');
+        if (res.ok) {
+          const data = await res.json();
+          appendTerm(JSON.stringify(data, null, 2));
+          return;
+        }
+      } catch (_) {}
+      appendTerm(JSON.stringify({
+        engine: "ws-wasm32",
+        version: "1",
+        security: { DefaultExposure: "localhost", Sandbox: "standard" },
+        arch: "x86_64"
+      }, null, 2));
+      return;
+    }
+    if (clean === 'audit') {
+      try {
+        const res = await fetch('/api/v1/security');
+        if (res.ok) {
+          const rep = await res.json();
+          const lines = (rep.findings || []).map(f => `[${f.severity.toUpperCase()}] ${f.summary}: ${f.detail}`);
+          appendTerm(lines.join('\n') || 'Audit passed.');
+          return;
+        }
+      } catch (_) {}
+      appendTerm('[OK] Isolation boundary: user namespaces\n[OK] Home volume: isolated\n[OK] Network: localhost-only (127.0.0.1)\nAudit complete: 0 warnings, 0 errors.');
+      return;
+    }
+    if (clean === 'modules') {
+      appendTerm('MODULE       DEFAULT PORT  EXPOSURE   STATE\nborg-sshd    2284          localhost  enabled\nforgejo      3084          localhost  enabled\nollama       11484         localhost  enabled\nsccache      4284          localhost  disabled\nregistry     5084          localhost  disabled\nsites        8084          localhost  enabled\nweb          8484          localhost  enabled');
+      return;
+    }
+
+    // Execute live inside the workspace container via POST /api/v1/exec (with host PTY allocation)
+    try {
+      const res = await fetch('/api/v1/exec', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ command: raw })
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const out = (data.output || '').replace(/\n$/, '');
+        appendTerm(out || `(exit ${data.exit_code || 0})`);
+        return;
+      }
+    } catch (_) {}
+
+    appendTerm(`Offline mode: start 'ws web' to execute "${raw}" inside your workspace container, or type "help" for built-in commands.`);
+  }
+
+  termInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      const val = termInput.value;
+      termInput.value = '';
+      handleTermCommand(val);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (cmdHistory.length === 0) return;
+      if (historyIdx === cmdHistory.length) {
+        draftInput = termInput.value;
+      }
+      if (historyIdx > 0) {
+        historyIdx--;
+        termInput.value = cmdHistory[historyIdx];
+      }
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (cmdHistory.length === 0) return;
+      if (historyIdx < cmdHistory.length - 1) {
+        historyIdx++;
+        termInput.value = cmdHistory[historyIdx];
+      } else {
+        historyIdx = cmdHistory.length;
+        termInput.value = draftInput;
+      }
+    } else if (e.ctrlKey && e.key.toLowerCase() === 'l') {
+      e.preventDefault();
+      clearTerminalOutput();
+    } else if (e.ctrlKey && e.key.toLowerCase() === 'c') {
+      if (ptySocket && ptySocket.readyState === WebSocket.OPEN) {
+        e.preventDefault();
+        sendPtyInput('\x03');
+        termInput.value = '';
+      }
+    }
+  });
+  document.getElementById('btnExecUname').addEventListener('click', () => handleTermCommand('uname -a && cat /etc/os-release | head -n 5'));
+  document.getElementById('btnExecPs').addEventListener('click', () => handleTermCommand('ps aux'));
+  document.getElementById('btnExecTop').addEventListener('click', () => handleTermCommand('top'));
+  document.getElementById('btnRunWasmSummary').addEventListener('click', () => handleTermCommand('summary'));
+  document.getElementById('btnRunAuditDemo').addEventListener('click', () => handleTermCommand('audit'));
+
+  // Initial Load
+  const startTab = urlParams.get('tab');
+  if (startTab) {
+    const tabBtn = document.querySelector(`.nav-tab-btn[data-tab="tab-${startTab}"]`);
+    if (tabBtn) tabBtn.click();
+  }
+  loadDoc('README.md').then(() => {
+    updateStackedTocOffset();
+  });
+  fetchLiveStatus();
+</script>
+
+</body>
+</html>

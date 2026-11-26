@@ -1,0 +1,90 @@
+id = "docker"
+name = "Docker"
+description = "Docker Engine / Docker Desktop OCI CLI"
+platforms = ["linux", "darwin", "windows"]
+auto_priority = 30
+
+binaries = ["docker"]
+
+[version]
+args = ["--version"]
+regex = 'Docker version ([0-9]+)\.([0-9]+)'
+
+[connection]
+mode = "local"
+env = ["DOCKER_HOST"]
+reachability = "daemon"          # ws probes the daemon and names "start Docker Desktop" on failure
+
+[capabilities]
+# No keep-id (no rootless userns mapping); no nested unmask (Docker rejects
+# the podman-style unmask security-opt). Everything else the run path uses
+# is supported.
+user_override = true
+label_disable = true
+no_new_privileges = true
+seccomp_profile = true
+cgroup_pids = true
+shm_size = true
+init_process = true
+devices = true
+host_network = true
+port_publish = true
+add_host_gateway = true
+read_only_rootfs = true
+tmpfs = true
+mount_opts = true
+arch_select = false
+multi_arch = true
+build = true
+cp = true
+exec = true
+logs = true
+inspect = true
+stats = true
+nvidia_cdi = true
+strict = true
+
+[args]
+name = ["--name", "{name}"]
+hostname = ["--hostname", "{hostname}"]
+label = ["--label", "{k}={v}"]
+user = ["--user", "{uid}:{gid}"]
+security_label_disable = ["--security-opt", "label=disable"]
+security_no_new_privileges = ["--security-opt", "no-new-privileges"]
+seccomp = ["--security-opt", "seccomp={path}"]
+pids_limit = ["--pids-limit", "{n}"]
+shm_size = ["--shm-size", "{size}"]
+init = ["--init"]
+network_host = ["--network", "host"]
+network = ["--network", "{network}"]
+publish = ["-p", "{bind}:{host_port}:{container_port}"]
+extra_host = ["--add-host", "{name}:{ip}"]
+volume = ["-v", "{src}:{dst}{opts}"]
+device = ["--device", "{dev}"]
+env = ["-e", "{k}={v}"]
+entrypoint = ["--entrypoint", "{cmd}"]
+detach = ["-d"]
+interactive = ["-i", "-t"]
+platform = ["--platform", "{platform}"]
+
+[ops]
+inspect_container = ["container", "inspect", "--format", "{{.State.Status}}|{{.Config.Cmd}}|{{.Config.Image}}"]
+image_exists = ["image", "inspect", "{ref}"]
+image_build = ["build", "-t", "{tag}", "-f", "{file}"]
+image_rm = ["rmi", "-f", "{ref}"]
+container_start = ["start", "{name}"]
+container_stop = ["stop", "-t", "{timeout}", "{name}"]
+container_rm = ["rm", "-f", "{name}"]
+container_rename = ["rename", "{old}", "{new}"]
+container_logs = ["logs", "--tail", "{n}", "-f", "{name}"]
+container_exec = ["exec", "-i"]
+volume_ls = ["volume", "ls", "--format", "{{.Name}}|{{.Driver}}|{{.Mountpoint}}"]
+volume_rm = ["volume", "rm", "-f", "{name}"]
+image_load = ["load", "-i", "{path}"]
+
+[env]
+
+[gui]
+# X11 display host reachable from inside containers on this engine (Docker
+# Desktop VM): the host X server (XQuartz on macOS) over TCP.
+x11_display_host = "host.docker.internal"

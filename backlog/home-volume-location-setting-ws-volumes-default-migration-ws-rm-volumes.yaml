@@ -1,0 +1,55 @@
+hash: 49a1b3d4e5b348cd
+title: 'Home volume location setting: .ws/volumes default, migration, ws rm --volumes'
+priority: high
+status: completed
+branch: feat/home-volume-location
+tags:
+- ws
+- volumes
+- storage
+- rm
+- migration
+- home
+relations: []
+depends_on: null
+supersedes: null
+created: 2026-11-22 05:50
+updated: 2026-11-22 05:50
+completed: 2026-11-22
+problem: |
+  The isolated home volume was an engine-managed named volume stored wherever
+  the engine keeps volumes — inside the podman machine's VM disk on macOS,
+  ~/.local/share/spod/storage/volumes for spod — invisible to the user,
+  awkward to back up or move, and `ws rm` silently kept it forever with no
+  pointer to where the data lived. Deleting the data required knowing the
+  <container>-home convention and engine internals.
+solution: |
+  home_volume setting on [defaults]/profiles: a directory path (default
+  .ws/volumes, resolved against the workspace root) bind-mounted as
+  <container>-home, or "engine" for the legacy named volume. Changing it is
+  fingerprint-tracked (drift -> recreate); the first dir-mode run migrates a
+  legacy named volume into the directory via the backup helper-container
+  streaming (covers VM engines) and removes the engine copy, failing fast
+  if data exists in both places. `ws rm` keeps home data by default and
+  prints its location; `ws rm --volumes` deletes it after a [y/N] prompt
+  naming path and size (the flag is consent in scripts); `ws volume rm`
+  gains the same prompt; volume backup/restore/path/list, rename, status,
+  web, tui, and os backup/restore all handle both modes. volumes/ joins the
+  standard .ws gitignore entries.
+progress: |
+  Shipped on feat/home-volume-location (a4e8e70) + ws rm flows; E2E verified
+  on darwin/podman: fresh workspaces persist into .ws/volumes/<c>-home,
+  rm keeps+notices, --volumes deletes with size+path warning, engine->dir
+  migration preserves data and removes the old volume, rename moves the
+  directory. Unit tests: config resolution/validation/fingerprint/gitignore,
+  builder argv for both modes, rm keep/purge/migration/ambiguous-state with
+  a stateful fake runtime.
+
+affected_files: []
+risks: |
+  Dir-mode homes cross the VM virtiofs share on macOS — potentially slower
+  for I/O-heavy homes than the in-VM disk; escape hatch is
+  home_volume = "engine". All existing containers drift once on upgrade
+  (fingerprint gained a field) and migrate on the next run.
+
+acceptance_criteria: []

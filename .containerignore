@@ -1,0 +1,32 @@
+# Build outputs and local state must stay out of the build context:
+# they are untracked files, and anything untracked that reaches the
+# container's tree stamps -dirty into the reported version. Mirrors
+# .gitignore.
+/ws
+ws.tmp
+*.exe
+*.test
+*.out
+/dist/
+/bin/
+*.coverprofile
+coverage.out
+coverage.html
+*.swp
+*.swo
+*.swn
+*~
+.idea/
+.vscode/
+*.sublime-*
+.DS_Store
+Thumbs.db
+.ws/
+.probe/
+/spod-root/
+config.local.toml
+*.local.sh
+*.tmp
+*.log
+go.work
+go.work.sum

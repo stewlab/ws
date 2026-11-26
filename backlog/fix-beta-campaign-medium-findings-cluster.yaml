@@ -1,0 +1,40 @@
+hash: e61b78420daf93c5
+title: Beta campaign medium cluster — web timeouts, rename volume, pty 0x0, lua cancel, apple-container gate, bootstrap flags
+priority: high
+status: backlog
+branch: fix/beta-medium-findings
+tags:
+- ws,web,pty,lua,rename,apple-container,integration-campaign
+relations: []
+depends_on: null
+supersedes: null
+created: 2026-11-14 18:20
+updated: 2026-11-14 18:20
+problem: |-
+  Medium findings from the 2026-11-14 integration campaign
+  (docs/integration-report-2026-11-14.md):
+  1. No http.Server timeouts anywhere (bare ListenAndServe, web/server.go:668
+     and proxy :899) — slowloris probe held a partial header connection 10s+.
+  2. `ws rename` does not rename the home volume; status -j then reports a wrong
+     home_volume — next recreate would orphan home data (track A7).
+  3. Initial container pty size is 0x0 (no winsize until first resize) — breaks
+     TUI apps at attach start (track B3).
+  4. Lua tasks have no cancellation: Ctrl+C kills ws and orphans ws.host.exec
+     children (plain exec.Command, api_sys.go:413) — context does not reach Lua
+     subprocesses (standards §5).
+  5. `--runtime apple-container --dry-run` runs a real engine preflight before
+     the capability gate → raw XPC error instead of the module-naming capability
+     error (track B6).
+  6. `bootstrap --yes` is an unknown flag; `ws init` always prints "Bootstrap
+     configuration saved" even when nothing was written (cmd_init.go:133).
+solution: |-
+  1. Wrap both listeners in http.Server with ReadHeaderTimeout/ReadTimeout/
+     WriteTimeout/IdleTimeout (conservative values; WS is long-lived — exempt
+     the upgrade route from WriteTimeout via per-conn override or h2 semantics).
+  2. rename: also rename the home volume (podman volume rename exists) or update
+     config's volume derivation; fix status -j to report the real mount.
+  3. Forward the host tty size once at attach (TIOCSWINSZ via the engine client).
+  4. Thread context.Context into the Lua engine + use exec.CommandContext for
+     ws.host.exec/container exec; cancel on SIGINT.
+  5. Validate capabilities BEFORE any engine preflight in dry-run/preflight paths.
+  6. Add --yes to bootstrap; gate the saved-message on actual writes.

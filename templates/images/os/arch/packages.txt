@@ -1,0 +1,78 @@
+# Arch Linux package list for the ws workspace container.
+#
+# Official repositories only (core/extra): no AUR, no third-party
+# repositories, no packages fetched outside pacman. base-devel is
+# already part of the base image (gcc, make, and friends). Lines
+# starting with '#' and blank lines are ignored; the Containerfile
+# consumes this list verbatim.
+
+# ── system / CLI tools ──
+sudo
+go
+git
+openssh
+curl
+wget
+unzip
+zip
+less
+tree
+man-db
+jq
+ripgrep
+fd
+bat
+rsync
+rclone
+# Backups: [backup].target = "container" execs these in this image, so a
+# customized packages.txt must keep them (or use target = "sidecar").
+borg
+borgmatic
+duf
+btop
+ca-certificates
+
+# ── compilers & build toolchain ──
+# zig cross-compiles C/C++/Rust for other targets (zig cc, zig c++).
+zig
+rust
+rust-analyzer
+clang
+lld
+mold
+cmake
+ninja
+meson
+pkgconf
+gdb
+strace
+python
+python-pip
+
+# ── shells & terminal ──
+bash
+zsh
+fish
+tmux
+kitty
+
+# ── Wayland GUI stack ──
+sway
+swaybg
+xorg-xwayland
+cage
+labwc
+waybar
+wl-clipboard
+adwaita-icon-theme
+noto-fonts
+
+# ── audio ──
+dbus
+pipewire
+pipewire-pulse
+wireplumber
+
+# ── podman & namespaces ──
+podman
+fuse-overlayfs

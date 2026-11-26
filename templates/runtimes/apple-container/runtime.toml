@@ -1,0 +1,82 @@
+id = "apple-container"
+name = "Apple Containers"
+description = "Apple container runtime (macOS; requires `container system start`). Skeleton: every unconfirmed flag is marked VERIFY(w3) and must be confirmed on a real Mac via `container run --help` before being enabled."
+platforms = ["darwin"]
+auto_priority = 200
+
+binaries = ["container"]
+
+[version]
+args = ["--version"]
+regex = 'container[ v]*([0-9]+)\.([0-9]+)'
+minimum = "0.1"
+
+[connection]
+mode = "local"
+preflight = ["container", "system", "info"]   # VERIFY(w3): exact subcommand + state parsing
+
+[capabilities]
+# Deliberately ALL false: the W3 on-Mac checklist confirms each flag and
+# flips only the verified set. A capability left false makes the request
+# fail with one actionable error instead of sending a guessed flag.
+#
+# VERIFY(w3) expected tier after confirmation (epic OQ5 = option A):
+#   port_publish, exec, logs, inspect, mount_opts, devices — exact flag
+#   spelling recorded from `container run --help`.
+# Deliberately absent (VM-per-container model; ws os build is pull-only):
+#   build, keep_id, userns, nested_unmask, microvm.
+user_override = false
+label_disable = false
+no_new_privileges = false
+seccomp_profile = false
+cgroup_pids = false
+shm_size = false
+init_process = false
+devices = false
+host_network = false
+port_publish = false
+add_host_gateway = false
+read_only_rootfs = false
+tmpfs = false
+mount_opts = false
+arch_select = false
+multi_arch = false
+build = false
+cp = false
+exec = false
+logs = false
+inspect = false
+stats = false
+nvidia_cdi = false
+strict = false
+microvm = false
+
+# VERIFY(w3): every fragment below must be checked against
+# `container run --help` on macOS 26+ (e.g. --name vs -n, --env vs -e,
+# volume and publish syntax) before capabilities flip to true.
+[args]
+name = ["--name", "{name}"]                   # VERIFY(w3)
+hostname = ["--hostname", "{hostname}"]       # VERIFY(w3)
+label = ["--label", "{k}={v}"]                # VERIFY(w3)
+volume = ["-v", "{src}:{dst}{opts}"]          # VERIFY(w3)
+env = ["-e", "{k}={v}"]                       # VERIFY(w3)
+publish = ["-p", "{bind}:{host_port}:{container_port}"]  # VERIFY(w3)
+detach = ["-d"]                               # VERIFY(w3)
+interactive = ["-i", "-t"]                    # VERIFY(w3)
+
+[ops]
+container_start = ["start", "{name}"]         # VERIFY(w3)
+container_stop = ["stop", "{name}"]           # VERIFY(w3): timeout flag?
+container_rm = ["rm", "{name}"]               # VERIFY(w3): force flag?
+container_rename = ["rename", "{old}", "{new}"]  # VERIFY(w3)
+container_logs = ["logs", "{name}"]           # VERIFY(w3): --tail flag?
+container_exec = ["exec", "-i"]               # VERIFY(w3)
+inspect_container = ["inspect", "{{.State.Status}}"]  # VERIFY(w3): format syntax
+
+[env]
+
+[gui]
+# VERIFY(w3): vmnet shared-network gateway (192.168.64.0/24, host at .1);
+# containers get their own 192.168.64.x IP. Raw-usage docs only until the
+# W3 on-Mac checklist flips the exec capabilities.
+x11_display_host = "192.168.64.1"

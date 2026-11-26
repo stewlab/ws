@@ -1,0 +1,66 @@
+# ws dev environment — Arch Linux (rolling, pinned snapshot).
+#
+# The base image is an immutable dated snapshot, deliberately not a
+# floating tag: `pacman -Syu` below still upgrades every package to the
+# current repositories at build time, so the pin exists for reproducible
+# starts, and moving it forward is a deliberate one-line change.
+FROM docker.io/archlinux/archlinux:base-devel-20261026.0.616606
+
+COPY packages.txt /tmp/ws-container/
+
+# Normalise the list in its own layer: RUN-layer caching keys on the
+# input files, so a comment edit in packages.txt would otherwise
+# invalidate the pacman layer.
+RUN set -eux; \
+    grep -vE '^[[:space:]]*(#|$)' /tmp/ws-container/packages.txt >/tmp/pkglist
+
+# ── system packages (official repositories only) ─────────────────────────
+# The base image's mirrorlist pins the two official CDN mirrors, so a
+# flake there ("SSL_ERROR_SYSCALL", "unexpected eof") makes pacman
+# blacklist the mirror and kill the transaction. curl is already in the
+# base image, so downloads go through it with retries and resume
+# (XferCommand placeholders are pacman's %o/%u), and the transactions
+# get an outer retry loop on top.
+RUN set -eux; \
+    retry() { local i; for i in 1 2 3; do "$@" && return 0; \
+              echo "retry $i/3 failed: $*" >&2; sleep 10; done; return 1; }; \
+    pacman-key --init; \
+    sed -i '/^\[options\]/a XferCommand = /usr/bin/curl -L -C - -f --retry 5 --retry-delay 3 --retry-connrefused -o %o %u' /etc/pacman.conf; \
+    sed -i 's/^#DisableSandboxSyscalls/DisableSandboxSyscalls/' /etc/pacman.conf; \
+    retry pacman -Syu --noconfirm --needed; \
+    retry pacman -S --noconfirm --needed --noprogressbar $(cat /tmp/pkglist); \
+    sed -i 's/^#en_US\.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen; \
+    locale-gen; \
+    pacman -Scc --noconfirm; \
+    rm -rf /var/cache/pacman/pkg/* /tmp/ws-container /tmp/pkglist
+
+# sway ships with cap_sys_nice=ep (realtime scheduling). Exec of a file with
+# capabilities fails with EPERM inside a rootless container's user namespace,
+# where that capability is not held — drop it, sway just loses RT priority.
+RUN setcap -r /usr/bin/sway
+
+# Nested container engines map a subordinate-ID range when they create
+# their user namespace. newuidmap/newgidmap capabilities are set at RUN
+# time by entrypoint.sh — caps baked at image build time do not translate
+# into the container's user namespace and are silently ignored.
+
+# Common login PATH setup
+RUN printf 'export PATH="$HOME/.local/bin:$PATH"\n' \
+      > /etc/profile.d/ws-local-bin.sh && \
+    printf 'fish_add_path -g -p $HOME/.local/bin\n' \
+      > /etc/fish/conf.d/ws-local-bin.fish
+
+# Common scripts
+COPY entrypoint.sh /usr/local/bin/ws-entrypoint
+COPY ws-cage.sh /usr/local/bin/ws-cage
+COPY ws-sway.sh /usr/local/bin/ws-sway
+COPY ws-sway.conf /usr/local/share/ws-sway/config
+COPY ws-labwc.sh /usr/local/bin/ws-labwc
+COPY ws-labwc.conf ws-labwc-waybar.jsonc ws-labwc-waybar.css /usr/local/share/ws-labwc/
+COPY ws-clipboard.sh /usr/local/bin/ws-clipboard
+RUN chmod +x /usr/local/bin/ws-entrypoint /usr/local/bin/ws-cage /usr/local/bin/ws-sway /usr/local/bin/ws-labwc /usr/local/bin/ws-clipboard
+
+ENV WS_IN_CONTAINER=1
+ENV LANG=en_US.UTF-8
+WORKDIR /workspace
+CMD ["/usr/local/bin/ws-entrypoint", "bash"]

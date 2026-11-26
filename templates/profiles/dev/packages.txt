@@ -1,0 +1,66 @@
+# ws dev image — Ubuntu 24.04 package set (all names verified against the
+# noble arm64 repos). Consumed by the built-in ubuntu Containerfile; lines
+# starting with '#' and blank lines are ignored.
+
+# ── system / CLI tools ────────────────────────────────────────────────────
+sudo
+git
+git-lfs
+curl
+wget
+openssh-client
+unzip
+zip
+less
+tree
+man-db
+gettext
+jq
+ripgrep
+fd-find
+bat
+eza
+duf
+btop
+htop
+pv
+rsync
+rclone
+borgbackup
+fzf
+direnv
+stow
+shellcheck
+micro
+
+# ── shells / multiplexers ─────────────────────────────────────────────────
+bash
+zsh
+fish
+tmux
+
+# ── editors / terminals ───────────────────────────────────────────────────
+vim
+nano
+kitty
+
+# ── toolchains ────────────────────────────────────────────────────────────
+build-essential
+pkg-config
+cmake
+ninja-build
+clang
+lld
+python3
+python3-pip
+python3-venv
+nodejs
+npm
+
+# ── X11 client bits (ws run --gui x11) ────────────────────────────────────
+x11-apps
+fonts-noto-core
+
+# ── container tooling ─────────────────────────────────────────────────────
+uidmap
+fuse-overlayfs

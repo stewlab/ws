@@ -1,0 +1,144 @@
+hash: f346a150d4115c69
+title: 'W5 service module genericisation: generic remotes model, remote_env interpolation, per-package-manager package lists, helper image default'
+priority: medium
+status: planning
+branch: null
+tags:
+- modules
+- remotes
+- config
+relations:
+- type: related_to
+  target: plugin-architecture-spod-sole-native-runtime-declarative-runtime-os-service-modules-capability-negotiation-real-macos-support
+depends_on: w1-loader-foundation-runtimemod-osdef-definition-schemas-toml-parsing-discovery-precedence-ws-runtime-list-info-export-eject
+supersedes: null
+created: 2026-11-11 22:00
+updated: 2026-11-11 22:00
+completed: null
+problem: |
+  Child w5 of the plugin-architecture epic. Requires w1 (module Definition gained
+  Platforms/RequiresFeatures/PackagesOverrides/Remote fields, parse-only). Service modules
+  are already TOML-driven and discovered (module.go:37-82), but their last Go hard-coding
+  remains: RemoteConfig (config.go:49-56) has five per-module port fields (ForgejoPort
+  "3084", OllamaPort "11484", RegistryPort "5084", SccachePort "4284", SitesPort "8084");
+  cmd_remote.go enumerates them at :62-76 (list), :88-155 (add + five --*-port flags with
+  hard-coded defaults), :234-240 (status ping pairs); Resolve injects OLLAMA_HOST /
+  SCCACHE_CACHED_SERVER / WS_REMOTE_REGISTRY / WS_REMOTE_GIT from those ports
+  (config.go:748-767); volume backup/restore bake the helper image
+  docker.io/library/alpine:3.20 (volume.go:157,207); module packages are single
+  pacman-flavored lists, so a Debian-flavored host cannot resolve them without edits.
+solution: |
+  GOAL: a new service module with a [remote] section works end-to-end — env injection,
+  ws remote add/list/status — with zero module-specific Go code; package lists resolve
+  per package manager; the helper image is a documented default, not a literal.
+
+  WORKSTREAMS:
+
+  1. GENERIC REMOTES (internal/config/config.go + internal/cli/cmd_remote.go):
+     - RemoteConfig becomes { URL string; Services map[string]string } with TOML
+       `url` + `[remotes.<name>.services]` mapping module-id → port ("" = module default).
+     - Legacy load path: the five old keys (forgejo_port/ollama_port/registry_port/
+       sccache_port/sites_port) fold into Services with a ONE-TIME warning (extend the
+       foldDeprecated pattern at config.go:627-642; warning dedupe lands in w6 — here
+       just warn per key). Legacy keys are never written back (save sanitization at
+       config.go:659-672 gains the five keys).
+     - cmd_remote.go: `ws remote add <name> <url> --port ollama=11484 --port forgejo=3084`
+       (repeatable --port module=port; unset modules get their module-declared default
+       port when that module is enabled/discovered, else are omitted); list (:62-76) and
+       status ping pairs (:234-240) iterate Services ∩ discovered modules (a service with
+       no matching module still pings — keyed by the raw name — so hand-written entries
+       keep working).
+     - Resolve (config.go:748-767): DELETE the four hard-coded injections. For each
+       remote, for each Services entry whose module id matches a discovered module with
+       Remote.Env, interpolate {{host}} (the URL host, same parsing as today) and {{port}}
+       into each env name/value and set it. Order: modules later in the discovery
+       precedence override earlier (workspace module shadows builtin of the same id).
+
+  2. MODULE TEMPLATE UPDATES (templates/modules/*/module.toml):
+     - ollama: [remote] port "11484", env OLLAMA_HOST="http://{{host}}:{{port}}".
+     - sccache: port "4284", env SCCACHE_CACHED_SERVER="{{host}}:{{port}}".
+     - registry: port "5084", env WS_REMOTE_REGISTRY="{{host}}:{{port}}".
+     - forgejo: port "3084", env WS_REMOTE_GIT="http://{{host}}:{{port}}".
+     - sites: port "8084", no env (today's behavior — SitesPort is only pinged).
+     - packages_overrides added where names genuinely differ per package manager (verify
+       against each distro's actual package names; only add entries you can justify —
+       where the name is identical everywhere, leave the single list).
+     - Interpolation engine: extend module.go's {{param}} expander (:411-418) — remote
+       env adds {{host}}/{{port}} to the same placeholder pass; reuse, do not write a
+       second expander.
+
+  3. PACKAGE RESOLUTION (internal/module/module.go ApplyToConfig :128-195 + :222-252):
+     - Definition.Packages stays the default list; PackagesOverrides[<package_manager>]
+       (keyed by the OS definition's package_manager field — w4) wins when present.
+       ApplyToConfig needs the active package manager: thread it from the profile's OS
+       via osinfo (after w4; before w4 lands, key on the os id string — coordinate merge
+       order so w5 merges after w4, or add the lookup behind a tiny helper that reads
+       osinfo.Get(profile.OS).PackageManager which works both before and after w4).
+     - requires_features: at enable time (cmd_module.go enable :253-341) check each
+       feature against the resolved runtime's capabilities (w2's Resolved) and the host
+       probes; unsupported → actionable error naming module, feature, and fix. At
+       run time, ApplyToConfig ignores the field (enable-time gate only).
+     - platforms: modules whose platforms exclude runtime.GOOS are hidden from wizard/
+       list with a note, and enabling errors with the supported set.
+
+  4. HELPER IMAGE DEFAULT (internal/runtime/volume.go:157,207):
+     - New config key [defaults] volume_helper_image, default
+       "docker.io/library/alpine:3.20" (identical behavior). volume.go reads it via the
+       resolved config (the functions already receive config context through RunContext —
+       extend it if not). Documented in README config reference and the defaults matrix.
+
+  TESTS:
+  - Legacy fold: a config with the five old keys loads to the Services map, warns once
+    per key, saves without the old keys, and Resolve produces the SAME four env values
+    as before (golden env-map test: old path vs new path byte-equal).
+  - New module e2e: fixture module "probe" with [remote] port + env → ws remote add
+    --port probe=9999 → Resolve sets the interpolated env with {{host}}/{{port}}
+    substituted; ws remote status pings it (stub TCP listener).
+  - Hand-written service without a module still pings (back-compat).
+  - Package resolution: pacman host gets Packages, apt host gets PackagesOverrides.apt;
+    missing override falls back to Packages.
+  - requires_features: kvm-gated module on a stub runtime without the capability errors
+    at enable with the module+feature named.
+  - Helper image: default resolves to alpine:3.20 argv; override changes the argv.
+
+  RISK: remote env values are load-bearing for real appliances (OLLAMA_HOST etc.) — the
+  golden env-map test is the proof of no regression; run it against pre-change output.
+  Merge-order coupling with w4 (package_manager key) is handled by the osinfo lookup
+  helper that works in both states. Rollback: revert restores RemoteConfig fields;
+  template files are additive. EFFORT: M (2-3 days).
+progress: |
+  2026-11-12 — IMPLEMENTED 1d721c9: generic [remotes.<n>.services], legacy five keys fold with one-time notes, env injection via module [remote] with {{host}}/{{port}} (config->module cycle broken by init-installed lookup bridge), golden env test byte-identical for legacy+modern, custom module env e2e, cmd_remote --port module=port, packages_overrides by package_manager, enable-time platform+requires_features gates, helper image -> [defaults] volume_helper_image. Note: module names remain ONLY in the legacy-fold compat table (data, kept for config compat by design) and shipped-module UX copy.
+affected_files:
+- internal/config/config.go
+- internal/config/config_test.go
+- internal/cli/cmd_remote.go
+- internal/module/module.go
+- internal/module/module_test.go
+- internal/cli/cmd_module.go
+- internal/runtime/volume.go
+- internal/runtime/volume_test.go
+- templates/modules/ollama/module.toml
+- templates/modules/sccache/module.toml
+- templates/modules/registry/module.toml
+- templates/modules/forgejo/module.toml
+- templates/modules/sites/module.toml
+- README.md
+risks: |
+  The four injected env vars are consumed by real containers today; any interpolation
+  slip breaks working appliances silently — the golden env-map test (old vs new byte-equal)
+  is mandatory before merge. Port defaults moving from Go into module.toml means a module
+  missing its [remote] section silently drops a default — the legacy-fold test plus a
+  template-completeness test (all five templates declare [remote]) guard this.
+acceptance_criteria:
+- text: RemoteConfig exposes a generic Services map; the five legacy port keys load with one-time warnings, save out sanitized, and Resolve produces byte-identical env values to pre-change output (golden test)
+  done: true
+- text: A fixture module declaring [remote] port + env gets its env injected through Resolve and pinged by ws remote status with zero module-specific Go code
+  done: true
+- text: 'grep -rn "ollama\|sccache\|forgejo\|registry\|sites" --include="*.go" internal cmd returns zero matches outside _test.go (module names live only in templates)'
+  done: true
+- text: Package lists resolve per package manager (PackagesOverrides wins, Packages falls back) and requires_features gates module enable with an actionable error
+  done: true
+- text: Volume backup/restore helper image comes from [defaults] volume_helper_image (default docker.io/library/alpine:3.20) — no image literal remains in volume.go
+  done: true
+- text: Full `go test ./...` green; existing remotes configs behave identically (legacy-fold + env golden tests)
+  done: true

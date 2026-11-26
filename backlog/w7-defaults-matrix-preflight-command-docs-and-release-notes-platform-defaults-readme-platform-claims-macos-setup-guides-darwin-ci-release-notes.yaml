@@ -1,0 +1,135 @@
+hash: 1432d1cff728a7e2
+title: 'W7 defaults matrix, preflight command, docs and release notes: platform defaults, README platform claims, macOS setup guides, darwin CI, release notes'
+priority: medium
+status: planning
+branch: null
+tags:
+- defaults
+- docs
+- ci
+- ux
+relations:
+- type: related_to
+  target: plugin-architecture-spod-sole-native-runtime-declarative-runtime-os-service-modules-capability-negotiation-real-macos-support
+- type: depends_on
+  target: w3-macos-functional-support-podman-machine-and-apple-container-end-to-end-darwin-guards-connection-env-awareness-bind-preflight-uid-semantics-darwin-ci
+depends_on: w6-naming-sweep-and-compatibility-aliases-dialect-to-module-id-vocabulary-deprecation-warnings-ws-config-migrate
+supersedes: null
+created: 2026-11-11 22:00
+updated: 2026-11-11 22:00
+completed: null
+problem: |
+  Child w7 of the plugin-architecture epic — the closing workstream. Requires w2..w6.
+  Defaults today assume Linux (gui/network/userns/SELinux/localtime decisions are made in
+  builder.go with no platform input); there is no one-command preflight (note: `ws service
+  check` already owns the alias "doctor" at cmd_service.go:543 — the name is an epic open
+  question OQ8); README claims darwin support that is compile-only (platform section
+  :260-266); no runtime-module or OS-module authoring docs exist; no migration guide; no
+  release-notes entry for the epic.
+solution: |
+  GOAL: platform-aware defaults locked by tests, a single preflight command, docs that
+  match reality, release notes for the epic.
+
+  WORKSTREAMS:
+
+  1. PLATFORM-AWARE DEFAULTS (internal/config/config.go DefaultConfig :216-230 +
+     internal/runtime):
+     - Encode the epic §7 defaults matrix: a per-platform overlay applied after the base
+       defaults — darwin rows: gui_mode none (non-none errors with the epic wording until
+       verified), keep_id false → KeepIDFallback user {uid}:{gid}, selinux labels off,
+       /etc/localtime bind off, self-binary copy-not-bind, nested offering hidden until
+       the runtime module's capability is true. Linux rows: current values, byte-stable
+       (goldens from w2 prove it).
+     - The overlay is DATA (a func defaultsFor(GOOS) returning the diff), not scattered
+       if-runtime.GOOS checks — one place, one test table.
+     - Every new key this epic introduced (volume_helper_image from w5, any [defaults]
+       additions) appears in the README config reference with its default and rationale.
+
+  2. PREFLIGHT COMMAND (new internal/cli/cmd_doctor.go — NAME PER EPIC OQ8):
+     - DECIDED (OQ8, 2026-11-11): the command is top-level `ws doctor`; move the
+       "doctor" alias off `ws service check` (cmd_service.go:543 keeps "check" and
+       "test"). Do not implement a `ws preflight` alternative.
+     - Checks (each → PASS/FAIL/WARN line + one hint; exit 1 on any FAIL; --json for
+       tooling): config parses + validates (listing deprecated keys found and migrate
+       hint); runtime module resolution (id, source, binary path, version probe result,
+       connection env state, preflight outcome on darwin); workspace + home-volume paths
+       visible to the runtime (mountcheck from w3); OS definition found + Containerfile
+       present; enabled module definitions parse + requires_features satisfied; spod
+       store present when Native (w2); TUI/terminal sanity skipped in non-TTY.
+     - Everything doctor needs already exists after w2-w5: it is a read-only aggregation,
+       no new probing logic — import and call.
+
+  3. DOCS:
+     - docs/runtime-modules.md: full schema reference (epic §3.1 fields, placeholder
+       registry, capability table), authoring walk-through (copy a builtin, edit, place
+       in .ws/runtimes/), the shipped four, connection/preflight semantics, debugging
+       (ws runtime info, ws doctor).
+     - docs/os-modules.md: os.toml schema (epic §3.2), walk-through (ws os export,
+       edit, eject dir precedence), custom-OS pitfalls (common scripts, package manager
+       keys used by packages_overrides).
+     - docs/macos-setup.md: from w3 (verify it merged; if not, this card blocks).
+     - docs/migration.md: the epic §4 rename table rendered as user-facing guide +
+       ws config migrate walkthrough.
+     - README: Runtime Drivers (:251) rewritten around modules; Custom Runtimes (:274)
+       → module mechanism with dialect:path marked legacy; Platform Compatibility
+       (:260-266) states verified darwin tiers (podman machine, apple-container tier per
+       OQ5, Docker Desktop per OQ6) — no compile-only claims; Supported OSes (:297) +
+       Customizing OSes (:311) → os.toml model; Composable Modules (:1003) gains
+       remote_env/packages_overrides/requires_features; config reference gains new keys;
+       dev/testing (:1164) gains the darwin dev path (plain `go build`; Containerfile
+       build path stays Linux/podman).
+     - CONTRIBUTING.md: how to add a shipped runtime/OS module (templates review rules).
+
+  4. RELEASE NOTES: entry "Runtime & OS modules + macOS support": what changed for
+     users (nothing breaks; migrate command; new module kinds; darwin verified tiers),
+     the rename table, links to the three new docs pages. Follow RELEASING.md conventions.
+
+  TESTS:
+   - Defaults table test: for GOOS ∈ {linux, darwin}, assert the full overlay diff
+     (field, value, source line) — the matrix is code-reviewed once and locked forever.
+   - Linux goldens from w2 still byte-identical (defaults change nothing on linux).
+   - Doctor: unit tests with stub runtime/module/os fixtures covering each check's
+     PASS/FAIL/WARN + hint text; --json schema test; exit codes; non-TTY behavior.
+   - Docs: repo docs-lint (if present) or a link-checker pass over new pages; README
+     command-table rows for runtime/doctor/migrate match the CLI --help output
+     (string-assert against cobra Short descriptions).
+
+  RISK: docs claiming more than w3 verified — macOS claims must copy the checklist
+  outcomes verbatim, tier language per OQ5/OQ6; the defaults overlay is the last chance
+  to regress linux argv — goldens re-run as the merge gate. Rollback: docs + one command
+  + one data table; trivially revertible. EFFORT: M (2 days).
+progress: |
+  2026-11-12 — IMPLEMENTED 22f97b5: ws doctor (config/runtime resolution/connection/paths/OS+Containerfile/modules; --json; exit 1 on fail; absorbs the service-check 'doctor' alias per OQ8), defaults matrix lock test (linux baseline + podman darwin fallback + apple-container pull-only/probes-last), docs/runtime-modules.md + os-modules.md + migration.md (+release notes section), README Runtime Modules section + verified macOS tiers.
+  2026-11-11 — Owner decision OQ8 applied (binding): the preflight command is `ws
+  doctor`; the "doctor" alias moves off `ws service check` (which keeps check/test).
+  OQ3/OQ4 (keep [defaults], keep share_runtime) land here as docs-only notes.
+affected_files:
+- internal/cli/cmd_doctor.go
+- internal/cli/cmd_doctor_test.go
+- internal/cli/cmd_service.go
+- internal/config/config.go
+- internal/config/config_test.go
+- docs/runtime-modules.md
+- docs/os-modules.md
+- docs/macos-setup.md
+- docs/migration.md
+- README.md
+- CONTRIBUTING.md
+- RELEASING.md
+risks: |
+  Two name-collision traps: the doctor alias (OQ8 — resolve BEFORE writing code) and any
+  README section anchors other pages link to (keep the existing heading slugs where
+  possible). The defaults overlay must be the ONLY place platform differences live after
+  this epic — if a reviewer finds a stray runtime.GOOS branch elsewhere, that is a bug
+  against this card's spirit even if tests pass.
+acceptance_criteria:
+- text: The platform defaults matrix (epic §7) is encoded as a single data overlay with a field-by-field test table for linux and darwin; linux golden argv files remain byte-identical
+  done: true
+- text: The ws doctor preflight (OQ8) runs every check read-only, prints PASS/FAIL/WARN with one actionable hint per failure, exits nonzero on FAIL, and supports --json; the old "doctor" alias on ws service check is removed
+  done: true
+- text: docs/runtime-modules.md, docs/os-modules.md, docs/migration.md exist with complete schema references and authoring walk-throughs linked from the README sections they replace
+  done: true
+- text: README platform claims match verified reality (darwin tiers named per OQ5/OQ6; no compile-only claims) and every new config key is documented with default and rationale
+  done: true
+- text: Release-notes entry for the epic exists and includes the rename table and migrate instructions
+  done: true

@@ -1,0 +1,85 @@
+id = "nerdctl"
+name = "NerdCTL"
+description = "containerd-native Docker-compatible CLI (nerdctl)"
+platforms = ["linux"]
+auto_priority = 40
+
+binaries = ["nerdctl"]
+
+[version]
+args = ["--version"]
+regex = 'nerdctl version ([0-9]+)\.([0-9]+)'
+
+[connection]
+mode = "local"
+
+[capabilities]
+user_override = true
+label_disable = true
+no_new_privileges = true
+seccomp_profile = true
+cgroup_pids = true
+shm_size = true
+init_process = true
+devices = true
+host_network = true
+port_publish = true
+add_host_gateway = true
+read_only_rootfs = true
+tmpfs = true
+mount_opts = true
+arch_select = false
+multi_arch = true
+build = true
+cp = true
+exec = true
+logs = true
+inspect = true
+stats = true
+nvidia_cdi = true
+strict = true
+
+[args]
+name = ["--name", "{name}"]
+hostname = ["--hostname", "{hostname}"]
+label = ["--label", "{k}={v}"]
+user = ["--user", "{uid}:{gid}"]
+security_label_disable = ["--security-opt", "label=disable"]
+security_no_new_privileges = ["--security-opt", "no-new-privileges"]
+seccomp = ["--security-opt", "seccomp={path}"]
+pids_limit = ["--pids-limit", "{n}"]
+shm_size = ["--shm-size", "{size}"]
+init = ["--init"]
+network_host = ["--network", "host"]
+network = ["--network", "{network}"]
+publish = ["-p", "{bind}:{host_port}:{container_port}"]
+extra_host = ["--add-host", "{name}:{ip}"]
+volume = ["-v", "{src}:{dst}{opts}"]
+device = ["--device", "{dev}"]
+env = ["-e", "{k}={v}"]
+entrypoint = ["--entrypoint", "{cmd}"]
+detach = ["-d"]
+interactive = ["-i", "-t"]
+platform = ["--platform", "{platform}"]
+
+[ops]
+inspect_container = ["container", "inspect", "--format", "{{.State.Status}}|{{.Config.Cmd}}|{{.Config.Image}}"]
+image_exists = ["image", "inspect", "{ref}"]
+image_build = ["build", "-t", "{tag}", "-f", "{file}"]
+image_rm = ["rmi", "-f", "{ref}"]
+container_start = ["start", "{name}"]
+container_stop = ["stop", "-t", "{timeout}", "{name}"]
+container_rm = ["rm", "-f", "{name}"]
+container_rename = ["rename", "{old}", "{new}"]
+container_logs = ["logs", "--tail", "{n}", "-f", "{name}"]
+container_exec = ["exec", "-i"]
+volume_ls = ["volume", "ls", "--format", "{{.Name}}|{{.Driver}}|{{.Mountpoint}}"]
+volume_rm = ["volume", "rm", "-f", "{name}"]
+image_load = ["load", "-i", "{path}"]
+
+[env]
+
+[gui]
+# X11 display host reachable from inside containers on this engine (colima/
+# lima VMs provide the same host alias as Docker Desktop).
+x11_display_host = "host.docker.internal"

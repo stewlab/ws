@@ -1,0 +1,105 @@
+hash: 54fba601706aaf5f
+title: Remove gcc Requirement from spod Linux Runtime via Pure-Go Namespace Bootstrap
+priority: medium
+status: backlog
+branch: feature/daemonless-oci
+tags:
+- container
+- runtime
+- oci
+- cgo
+- portability
+- cross-compilation
+- spod
+- architecture
+relations:
+- type: related_to
+  target: replace-gpl-3-0-lilipod-with-standalone-apache-2-0-daemonless-oci-engine-using-libcontainer-and-go-containerregistry
+depends_on: null
+supersedes: null
+created: 2026-10-29
+updated: 2026-10-29
+completed: null
+problem: |
+  spod's Linux container execution requires CGO_ENABLED=1 solely for
+  libcontainer/nsenter's C constructor, which performs clone(2)/unshare(2) and
+  UID/GID map setup from a single-threaded context before the Go runtime starts.
+  This C dependency propagates to every embedding binary (ws links the engine
+  in-process) and costs:
+  - Building ws or spod from source needs gcc, static libc (musl-dev), and
+    kernel headers; the build fails without them.
+  - Functional cross-compilation (linux/arm64, riscv64, arm, 386) needs a C
+    toolchain per target, which is rarely installed; CGO_ENABLED=0 builds
+    remain execution stubs that return ErrUnsupported.
+  - The Containerfile must install gcc/musl-dev/linux-headers in its builder
+    stage, and release pipelines must reproduce that environment.
+  The engine is otherwise pure Go: image handling already uses
+  go-containerregistry, and Go's stdlib can create user namespaces without C.
+  Interim note (2026-10-30): the container builds now use zig cc as the
+  C compiler — one toolchain produces static musl binaries for every
+  target (riscv64 included) directly from the Containerfile via a
+  GOARCH build argument, verified against the real-lifecycle suite.
+  When this item lands, CGO_ENABLED=0 alone covers all targets and the
+  zig dependency retires from the build stage.
+solution: |
+  Replace the libcontainer bootstrap with a pure-Go lifecycle layer so
+  CGO_ENABLED=0 builds become fully functional:
+  1. Spawn the container init with os/exec and SysProcAttr.Cloneflags
+     (CLONE_NEWUSER|CLONE_NEWNS|CLONE_NEWPID|CLONE_NEWUTS|CLONE_NEWIPC) plus
+     UidMappings/GidMappings. Go's fork implementation applies user namespace
+     and ID map setup in a single-threaded pre-exec context, replacing the C
+     constructor.
+  2. The init child, single-threaded after exec, performs pivot_root, /proc
+     remount, bind mounts (filesystems, devices, Wayland/audio sockets),
+     hostname, and pseudo-terminal setup with golang.org/x/sys/unix and a
+     pure-Go pty package.
+  3. Move console/epoll handling, signal delivery, wait/reaping, and attach
+     socket plumbing into the pure-Go layer while keeping the pkg/engine API
+     and spod CLI surface stable.
+  4. Drop gcc/musl-dev/linux-headers from the Containerfile builder stage;
+     cross-compile all supported Linux targets without target C toolchains.
+  5. Keep go-containerregistry; this item has no licensing impact.
+  Keep the verified libcontainer implementation until the replacement passes
+  the existing real-lifecycle regression suite (run, exec, stop, PTY, signals,
+  device and volume mounts, uid/gid maps), which guards the swap.
+progress: |
+  Discussed 2026-10-29 after the libcontainer-based engine passed real
+  end-to-end verification. Decision: ship the current verified runtime first;
+  schedule the pure-Go bootstrap as the near-term follow-up. The regression
+  suite added during verification (never-started discard, opt-in
+  SPOD_REAL_LIFECYCLE_TEST lifecycle test, exit-status propagation) will pin
+  behavior across the migration.
+affected_files:
+- submodules/stewlab/spod/pkg/engine/runtime_linux.go
+- submodules/stewlab/spod/pkg/engine/init_linux.go
+- submodules/stewlab/spod/pkg/engine/init_other.go
+- submodules/stewlab/spod/pkg/engine/runtime_other.go
+- submodules/stewlab/spod/Containerfile
+- submodules/stewlab/spod/cmd/spod/main.go
+- submodules/stewlab/spod/README.md
+- submodules/stewlab/ws/internal/cli/spod_linux.go
+- submodules/stewlab/ws/internal/cli/spod_other.go
+risks: |-
+  1. Rewriting battle-tested lifecycle machinery (console allocation, epoll
+     forwarding, signal semantics, init reaping) risks subtle regressions that
+     unit tests miss; the real-lifecycle suite must run on every step.
+  2. Rootless namespace setup has ordering pitfalls (setgroups before uid_map,
+     rejecting setgroups when mapping gid 0, secure sync protocol between
+     parent and init child) that the C path currently handles.
+  3. ws embeds the engine in-process; the swap must be a clean dependency
+     update for ws with no API break, or ws and spod must be migrated in lockstep.
+  4. Multi-user subordinate mapping behavior and device bind semantics must
+     match the current implementation exactly.
+acceptance_criteria:
+- text: CGO_ENABLED=0 linux/amd64 build runs real rootless containers (uid 0 inside, isolated user/mount/pid namespaces)
+  done: false
+- text: CGO_ENABLED=0 cross-compilation produces functional Linux binaries for arm64, riscv64, 386, and arm without target C toolchains
+  done: false
+- text: Containerfile builder stage no longer installs gcc, musl-dev, or linux-headers
+  done: false
+- text: pkg/engine API and spod CLI surface unchanged; ws upgrade is a dependency bump only
+  done: false
+- text: Real lifecycle regression suite (run, exec, stop, PTY, signals, devices, volumes) passes against the pure-Go bootstrap
+  done: false
+- text: libcontainer lifecycle dependency removed from spod go.mod while go-containerregistry remains
+  done: false

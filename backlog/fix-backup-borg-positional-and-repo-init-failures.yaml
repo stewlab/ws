@@ -1,0 +1,42 @@
+hash: 3f7a91c2e84b6d05
+title: Fix backup — borg --stats positional break, virtiofs repo init, verify --restore false pass
+priority: immediate
+status: completed
+branch: fix/backup-borg-integration
+tags:
+- ws,backup,borg,blocker,integration-campaign
+relations: []
+depends_on: null
+supersedes: null
+created: 2026-11-14 18:20
+updated: 2026-11-17 15:55
+problem: |-
+  Integration campaign (docs/integration-report-2026-11-14.md, track D) found ws backup
+  is non-functional for real runs:
+
+  1. BLOCKER: cmd_backup.go:507-514 puts --stats between the ARCHIVE and PATH
+     positionals; borg 1.2.x argparse rejects every source path ("unrecognized
+     arguments: data") — every real (non-dry-run) ws backup fails.
+  2. borg secure_erase hits OSError EBADF on macOS virtiofs binds → encrypted
+     (repokey-blake2) auto-init always fails and leaves a half-repo; also breaks
+     `ws backup verify` non-quick (borg check --repository-only). enc=none works.
+  3. `verify --restore` false-PASSes: passes bare repo (no ::archive) to
+     borg extract --dry-run and discards the error (cmd_backup.go:615/627).
+  4. BORG_RELOCATED_REPO_ACCESS_IS_OK=yes / UNKNOWN_UNENCRYPTED=yes always
+     exported (cmd_backup.go:103-104) — weakens borg's relocation protections.
+  5. Sidecar mode passes BORG_PASSPHRASE as `-e` on the podman run argv —
+     secret visible in process list (cmd_backup.go:323-326).
+  6. `--dry-run --target sidecar` builds/pulls an image (cmd_backup.go:646),
+     contradicting docs/backups.md "guaranteed write-free".
+solution: |-
+  1. Emit --stats before the first positional (or as `--stats` alone after create).
+  2. Set BORG_TESTMODE / mount repo on a non-virtiofs temp dir for init, or pass
+     --no-cache-files / handle EBADF; at minimum detect half-repo init failure and
+     fall back to enc=none with a warning.
+  3. verify --restore must append `::<archive>` (require/select an archive) and
+     fail loudly on borg errors instead of discarding them.
+  4. Gate RELOCATED/UNKNOWN_UNENCRYPTED behind an explicit flag or first-use prompt.
+  5. Sidecar: pass the passphrase via a closed FD/env-file removed after start, or
+     `podman secret`; never argv.
+  6. Make --dry-run skip ensureSidecarImage unconditionally (match backup-verify
+     and the docs).

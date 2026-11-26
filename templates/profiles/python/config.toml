@@ -1,0 +1,64 @@
+# ws Python Container Configuration
+# A Python/data work box: python3 + venv + pip and the native build
+# prerequisites heavy wheels sometimes still need, in the image. The fast
+# tooling installs into the persistent home volume on first launch:
+#
+#   ws task uv-setup        # astral's uv (pip/venv replacement)
+#   ws task jupyter-setup   # jupyterlab + ipython (--user install)
+#
+# Both survive container recreates; re-run to update.
+#
+# Start with: ws init --template python
+
+version = "1"
+default_profile = "default"
+
+[defaults]
+os = "ubuntu"
+arch = "native"
+runtime = "auto"
+gui_mode = "none"
+home_mode = "isolated"
+network_mode = "host"
+share_runtime = "minimal"
+nested_container_mode = "off"
+shm_size = "2g"
+pids_limit = 8192
+container_name = "ws-python"
+shell = "/bin/bash"
+packages_file = ".ws/packages.txt"
+
+[hardware]
+gpu = false
+audio = false
+kvm = false
+
+[envs]
+COLORTERM = "truecolor"
+
+[security]
+default_exposure = "localhost"
+sandbox = "standard"
+
+[tasks.uv-setup]
+description = "Install/update uv (fast pip/venv replacement) into ~/.local"
+target = "container"
+command = '''
+sh -c '
+  set -e
+  curl -LsSf https://astral.sh/uv/install.sh | sh
+  ~/.local/bin/uv --version
+  echo "[ws] uv installed — retry the command if ~/.local/bin is not on PATH yet"
+'
+'''
+
+[tasks.jupyter-setup]
+description = "Install/update jupyterlab + ipython (--user, persistent home volume)"
+target = "container"
+command = '''
+sh -c '
+  set -e
+  python3 -m pip install --user --upgrade jupyterlab ipython
+  echo "[ws] jupyter ready: ~/.local/bin/jupyter lab"
+'
+'''

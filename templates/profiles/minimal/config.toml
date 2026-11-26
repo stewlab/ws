@@ -1,0 +1,40 @@
+# ws Minimal Container Configuration
+# The smallest useful box: ubuntu, bash, git — builds in well under a
+# minute and starts instantly. Everything else is one apt install away.
+#
+# packages_file swaps the built-in image's package list for the (tiny)
+# one shipped next to this config, so the image stays small; drop the
+# key to get the full default package set instead.
+#
+# Start with: ws init --template minimal
+
+version = "1"
+default_profile = "default"
+
+[defaults]
+os = "ubuntu"
+arch = "native"
+runtime = "auto"
+gui_mode = "none"
+home_mode = "isolated"
+network_mode = "host"
+share_runtime = "minimal"
+nested_container_mode = "off"
+shm_size = "512m"
+pids_limit = 2048
+container_name = "ws-minimal"
+shell = "/bin/bash"
+packages_file = ".ws/packages.txt"
+
+[hardware]
+# Throwaway box: nothing to pass through.
+gpu = false
+audio = false
+kvm = false
+
+[envs]
+COLORTERM = "truecolor"
+
+[security]
+default_exposure = "localhost"
+sandbox = "standard"

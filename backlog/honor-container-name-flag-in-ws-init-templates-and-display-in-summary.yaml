@@ -1,0 +1,27 @@
+hash: 707516c02ef12710
+title: Honor container name flag in ws init templates and display in summary
+priority: high
+status: completed
+branch: feat/homelab-e2e-verification
+tags:
+- cli
+- init
+- template
+relations: []
+depends_on: null
+supersedes: null
+created: 2026-11-07 18:18
+updated: 2026-11-07 18:22
+completed: 2026-11-07
+problem: |
+  ws init --name is ignored when --template is passed, and container name is omitted from summary cards
+solution: |
+  Apply initFlags.Name to config.toml when initializing profiles and display container name in output banner and bootstrap card
+progress: |
+
+affected_files:
+- internal/cli/cmd_init.go
+- internal/cli/cmd_bootstrap.go
+risks: |
+
+acceptance_criteria: []

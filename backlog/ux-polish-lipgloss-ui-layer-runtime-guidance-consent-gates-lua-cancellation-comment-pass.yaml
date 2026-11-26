@@ -1,0 +1,28 @@
+hash: da6b3f73a267466c
+title: 'UX polish: lipgloss ui layer, runtime guidance, consent gates, Lua cancellation, comment pass'
+priority: high
+status: completed
+branch: null
+tags:
+- ws
+- ux
+- tui
+- lua
+- polish
+- release
+relations: []
+depends_on: null
+supersedes: null
+created: 2026-11-17 21:53
+updated: 2026-11-17 21:53
+completed: 2026-11-17
+problem: |
+  Flat monochrome output with no runtime guidance; TUI recreated containers without consent; exit-127 from a missing command gave no hint; Lua ws.command/task runs ignored Ctrl+C; config writes were non-atomic (comment block lost on save); comments were verbose/robotic in places.
+solution: |
+  internal/ui (lipgloss Ok/Warn/Err/Hint/Dim/Bold + Message, auto-downgrades on non-TTY/NO_COLOR); gui/engine/first-contact hints; exit-127 attach hint naming the distro package manager; recreate consent prompt + bootstrap --yes mapping to WS_NON_INTERACTIVE; configHeader re-attaches comments + tmp/rename atomic write; lua engine Ctx threaded into exec.CommandContext and signal.NotifyContext; full-repo human-comment pass pre-beta.
+progress: |
+
+affected_files: []
+risks: |
+
+acceptance_criteria: []

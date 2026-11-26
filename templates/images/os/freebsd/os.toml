@@ -1,0 +1,17 @@
+id = "freebsd"
+name = "FreeBSD 14.2"
+description = "FreeBSD base system environment with pkg package management and native BSD toolsets"
+base_image = "docker.io/library/freebsd:14.2"
+package_manager = "pkg"
+default_shell = "/bin/sh"
+# headless: no compositor or terminal emulator packaged
+default_terminal = ""
+gui_modes = ["none"]
+supports_nested = false
+arches = ["x86_64", "aarch64", "riscv64"]
+
+[install]
+command = ["pkg", "install", "-y", "{packages}"]
+
+[upgrade]
+command = ["sh", "-c", "sudo pkg update && sudo pkg upgrade -y"]

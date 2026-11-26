@@ -1,0 +1,42 @@
+# ws Dev Container Configuration
+# A general-purpose development box: modern CLI tooling, C/C++/Python/Node
+# toolchains, and enough of a GUI stack for `ws run --gui x11 -- <app>` on
+# hosts that have a display. Want a full nested desktop instead? Start
+# from the desktop template.
+#
+# packages_file layers this template's package list over the built-in
+# ubuntu image (the file ships next to this config and is copied into
+# .ws/ by init) — edit it freely, ws rebuilds the image on change.
+#
+# Start with: ws init --template dev
+
+version = "1"
+default_profile = "default"
+
+[defaults]
+os = "ubuntu"
+arch = "native"
+runtime = "auto"
+gui_mode = "none"        # headless default; `ws run --gui x11 -- <app>` works ad hoc
+home_mode = "isolated"
+network_mode = "host"
+share_runtime = "minimal"
+nested_container_mode = "off"
+shm_size = "2g"
+pids_limit = 8192
+container_name = "ws-dev"
+shell = "/bin/bash"
+terminal = "kitty"
+packages_file = ".ws/packages.txt"
+
+[hardware]
+gpu = true               # /dev/dri for GL apps under --gui x11
+audio = true
+kvm = true
+
+[envs]
+COLORTERM = "truecolor"
+
+[security]
+default_exposure = "localhost"
+sandbox = "standard"

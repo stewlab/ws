@@ -1,0 +1,38 @@
+hash: 00ccd432a57ccfd1
+title: 'Declarative file provisioning: render templated config files instead of shell-generating them'
+priority: medium
+status: backlog
+branch: null
+tags:
+- config
+- templates
+- modules
+- provisioning
+- ux
+relations: []
+depends_on: null
+supersedes: null
+created: 2026-11-20 12:21
+updated: 2026-11-20 12:21
+completed: null
+problem: |
+  File/config content that services need (Forgejo app.ini, registry config.yml, sshd_config, ...) is embedded inside service commands as escaped one-liners: three language layers deep (content -> shell quoting/printf -> TOML/Lua string escapes), duplicated across module/profile/workspace definitions, and untestable on its own. The server profile''s Forgejo app.ini alone was a 1400-char line per definition; forgejo-setup.sh (3c441c7) mitigates it for one profile by hand-rolling a companion script, but that pattern does not scale to other modules or workspaces and init only copies static files without parameter interpolation.
+solution: |
+  First-class files spec, declarative and rendered by ws itself (Ansible template-module style): profile/module/service-level entries like files = [{ source = "forgejo-app.ini", target = "{{home}}/.forgejo/custom/conf/app.ini", params = { bind = "{{bind_addr}}", port = "{{port}}" }, mode = "0644" }]. Sources come from embedded templates (template.Read) or workspace-local .ws/ files; params reuse the existing interpolateStr pipeline ({{bind_addr}}, {{port}}, {{exposure}}, {{token}} + state keys). Rendering happens before service start / at module enable, is idempotent (write only when content differs, owner/mode enforced), and errors name the missing source. Existing companion scripts (install-tools.sh, forgejo-setup.sh) remain for imperative steps but stop owning file content.
+progress: |
+
+affected_files:
+- internal/config/config.go
+- internal/services/services.go
+- internal/cli/cmd_service.go
+- internal/template/template.go
+- templates/profiles/server/
+risks: |
+  Target paths inside the container need the same user/ownership semantics as service commands; over-eager rewrites could clobber runtime-mutated files (Forgejo writes INTERNAL_TOKEN/JWT_SECRET into app.ini) — rendering must be source-of-truth only for declared keys or full-file only when marked owner-safe; migration of existing definitions must not change live behavior.
+acceptance_criteria:
+- text: A profile can declare a templated config file with params; it renders into the workspace/container before first start with correct interpolation
+  done: false
+- text: Re-renders are idempotent and never clobber unmanaged keys in runtime-mutated files unless marked full-file
+  done: false
+- text: The Forgejo app.ini definition migrates to the new spec and the live push-to-create e2e still passes
+  done: false

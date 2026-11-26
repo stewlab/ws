@@ -1,0 +1,59 @@
+# ws Rust Container Configuration
+# A Rust development box: distro build toolchain and the native -sys crate
+# prerequisites in the image, rustup itself in the persistent home volume —
+# so toolchain updates survive container recreates and are arch-native on
+# both x86_64 and arm64 hosts.
+#
+# First launch: `ws task rust-setup` installs rustup + stable +
+# rust-analyzer + the musl and wasm32 targets into $HOME (~/.cargo,
+# ~/.rustup). Re-run any time to update.
+#
+# Start with: ws init --template rust
+
+version = "1"
+default_profile = "default"
+
+[defaults]
+os = "ubuntu"
+arch = "native"
+runtime = "auto"
+gui_mode = "none"
+home_mode = "isolated"
+network_mode = "host"
+share_runtime = "minimal"
+nested_container_mode = "off"
+shm_size = "2g"
+pids_limit = 8192
+container_name = "ws-rust"
+shell = "/bin/bash"
+packages_file = ".ws/packages.txt"
+
+[hardware]
+gpu = false
+audio = false
+kvm = false
+
+[envs]
+COLORTERM = "truecolor"
+
+[security]
+default_exposure = "localhost"
+sandbox = "standard"
+
+[tasks.rust-setup]
+description = "Install/update rustup, stable toolchain, rust-analyzer, musl + wasm targets (persistent home volume)"
+target = "container"
+command = '''
+sh -c '
+  set -e
+  if ! command -v rustup >/dev/null 2>&1; then
+    curl --proto "=https" --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable --profile minimal
+    . "$HOME/.cargo/env"
+  fi
+  . "$HOME/.cargo/env" 2>/dev/null || export PATH="$HOME/.cargo/bin:$PATH"
+  rustup update stable
+  rustup component add rust-analyzer rust-src clippy
+  rustup target add "$(uname -m)-unknown-linux-musl" wasm32-unknown-unknown
+  echo "[ws] rustup ready: $(rustc --version)"
+'
+'''

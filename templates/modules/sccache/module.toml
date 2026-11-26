@@ -1,0 +1,27 @@
+name = "sccache"
+description = "sccache distributed Rust/C/C++ compilation cache"
+packages = ["sccache", "socat"]
+default_port = "4284"
+default_exposure = "localhost"
+data_paths = ["~/.cache/sccache"]
+
+[params]
+port = "4284"
+exposure = "localhost"
+
+[services.sccache]
+description = "sccache distributed compilation cache"
+port = "{{port}}"
+protocol = "tcp"
+exposure = "{{exposure}}"
+data_paths = ["~/.cache/sccache"]
+env = { SCCACHE_SERVER_PORT = "{{port}}", SCCACHE_IDLE_TIMEOUT = "0", SCCACHE_START_SERVER = "1", SCCACHE_NO_DAEMON = "1" }
+# sccache itself only listens on loopback, which a published port cannot
+# reach. socat fronts it on {{bind_addr}}:{{port}} and forwards to sccache
+# on an inner loopback port; the trap tears both down with the module.
+command = ["sh", "-c", "inner=$(( {{port}} + 20000 )); SCCACHE_SERVER_PORT=$inner sccache >/tmp/ws-sccache.log 2>&1 & sp=$!; socat TCP-LISTEN:{{port}},bind={{bind_addr}},fork,reuseaddr TCP4:localhost:$inner >/dev/null 2>&1 & sap=$!; cleanup() { kill $sp $sap 2>/dev/null; }; trap cleanup EXIT; trap 'cleanup; exit 0' TERM INT; sleep 1; kill -0 $sp || { echo 'sccache failed to start' >&2; exit 1; }; wait $sap"]
+
+[remote]
+port = "4284"
+[remote.env]
+SCCACHE_CACHED_SERVER = "{{host}}:{{port}}"

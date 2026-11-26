@@ -1,0 +1,26 @@
+name = "registry"
+description = "Standalone OCI / spod container image registry"
+packages = ["socat"]
+default_port = "5084"
+default_exposure = "localhost"
+data_paths = ["/var/lib/registry"]
+
+[params]
+port = "5084"
+exposure = "localhost"
+upstream_port = "3084"
+
+[services.registry]
+description = "OCI container image registry"
+port = "{{port}}"
+exposure = "{{exposure}}"
+access_url = "http://{{bind_addr}}:{{port}}/v2/"
+health_url = "http://{{bind_addr}}:{{port}}/v2/"
+data_paths = ["/var/lib/registry"]
+env = { REGISTRY_HTTP_ADDR = "{{bind_addr}}:{{port}}" }
+command = ["sh", "-c", "if command -v registry >/dev/null 2>&1 && [ -f /etc/docker/registry/config.yml ]; then exec registry serve /etc/docker/registry/config.yml; else exec socat TCP-LISTEN:{{port}},bind={{bind_addr}},fork,reuseaddr TCP:{{bind_addr}}:{{upstream_port}}; fi"]
+
+[remote]
+port = "5084"
+[remote.env]
+WS_REMOTE_REGISTRY = "{{host}}:{{port}}"

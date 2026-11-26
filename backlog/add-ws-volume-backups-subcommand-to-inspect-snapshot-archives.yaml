@@ -1,0 +1,29 @@
+hash: f12c74e16ca4dec6
+title: Add ws volume backups Subcommand to Inspect Snapshot Archives
+priority: medium
+status: in-progress
+branch: feat/homelab-e2e-verification
+tags:
+- volume
+- backup
+- storage
+- cli
+relations: []
+depends_on: null
+supersedes: null
+created: 2026-11-07 03:20
+updated: 2026-11-07 03:20
+completed: null
+problem: |
+  Users creating volume backups with ws volume backup have no CLI subcommand to enumerate existing .tar.gz archives in the workspace or .ws/backups.
+solution: |
+  Add ws volume backups [directory] subcommand in cmd_volume.go to scan and list volume archives with size and modification timestamp.
+progress: |
+
+affected_files:
+- internal/cli/cmd_volume.go
+risks: |
+
+acceptance_criteria:
+- text: ws volume backups lists existing volume archives with size and timestamp
+  done: false

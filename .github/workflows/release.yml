@@ -1,0 +1,90 @@
+# Tag-triggered release pipeline. GitHub-specific by design — this is the
+# one file to replace or delete when porting to another forge; build.yml
+# stays forge-neutral.
+#
+# A pushed v* tag is the whole release act: the Linux GOARCH targets
+# rebuild in the container (the embedded spod engine needs CGO against
+# musl), and the darwin, windows, and freebsd targets build with plain Go
+# (CGO off — outside Linux the engine stubs out and ws orchestrates podman,
+# docker, or nerdctl directly). The flat-named binaries are verified,
+# packaged as archives with a checksums.txt, and attached to an
+# auto-created release; the build loop below is the
+# authoritative target list.
+#
+# Local validation before this runs on GitHub (from a clean clone):
+#   export DOCKER_HOST=unix:///run/user/1000/podman/podman.sock
+#   act push -e /tmp/tag-event.json -P ubuntu-latest=-self-hosted
+#   #   {"ref":"refs/tags/v0.0.0-act","before":"<sha>","after":"<sha>"}
+# The publish step is skipped under act (no token there).
+
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+concurrency:
+  group: release-${{ github.ref }}
+
+jobs:
+  release:
+    name: Build and publish the release
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go for the darwin and windows targets
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      # Flat, uniquely named assets: duplicate basenames collide on the
+      # release, and `releases/latest/download/<asset>` needs flat names.
+      - name: Build the Linux targets in the container
+        run: |
+          mkdir -p dist/out
+          for goarch in amd64 arm64 riscv64 386 arm; do
+            podman build --build-arg GOARCH=$goarch --output type=local,dest=dist/$goarch .
+            cp dist/$goarch/ws dist/out/ws-linux-$goarch
+          done
+
+      - name: Build the darwin, windows, and freebsd targets
+        run: |
+          V="$(git describe --tags --dirty 2>/dev/null || true)"
+          for target in darwin/amd64 darwin/arm64 windows/amd64 windows/arm64 freebsd/amd64 freebsd/arm64; do
+            os=${target%/*}; arch=${target#*/}
+            ext=; [ "$os" = windows ] && ext=.exe
+            CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath -tags 'netgo osusergo' \
+              -ldflags "-s -w ${V:+-X ws/internal/cli.version=$V}" \
+              -o dist/out/ws-$os-$arch$ext .
+          done
+
+      - name: Verify the binaries
+        run: |
+          file dist/out/*
+          host_arch="$(go env GOHOSTARCH)"
+          "./dist/out/ws-linux-$host_arch" version
+
+      - name: Package and checksum
+        # The goreleaser convention: tar.gz for unix targets, zip for
+        # windows, sha256 checksums over the archives. Each archive
+        # carries the binary under its plain name.
+        run: |
+          cd dist/out
+          for f in ws-linux-* ws-darwin-* ws-freebsd-*; do tar -czf "$f.tar.gz" "$f"; done
+          for f in ws-windows-*; do zip -q "$f.zip" "$f"; done
+          sha256sum *.tar.gz *.zip > checksums.txt
+
+      - name: Create the release with the archives attached
+        # Skipped under act (no token); on GitHub the tag push publishes.
+        if: env.GITHUB_TOKEN != ''
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/out/*.tar.gz dist/out/*.zip dist/out/checksums.txt --generate-notes \
+            || gh release upload "$GITHUB_REF_NAME" dist/out/*.tar.gz dist/out/*.zip dist/out/checksums.txt --clobber

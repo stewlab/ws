@@ -1,0 +1,21 @@
+package template
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+// TestMain pins the embedded-template FS to the repository's templates
+// directory (absolute, so per-test chdir cannot break it) for packages
+// that read templates outside main's embed wiring.
+func TestMain(m *testing.M) {
+	if TemplateFS == nil {
+		if abs, err := filepath.Abs(filepath.Join("..", "..")); err == nil {
+			if st, err := os.Stat(abs); err == nil && st.IsDir() {
+				SetFS(os.DirFS(abs))
+			}
+		}
+	}
+	os.Exit(m.Run())
+}

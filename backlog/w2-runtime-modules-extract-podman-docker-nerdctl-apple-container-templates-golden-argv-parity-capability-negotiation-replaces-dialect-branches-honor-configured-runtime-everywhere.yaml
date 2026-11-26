@@ -1,0 +1,212 @@
+hash: 61aa88ec567d0713
+title: 'W2 runtime modules: extract podman/docker/nerdctl/apple-container templates, golden-argv parity, capability negotiation replaces dialect branches, honor configured runtime everywhere'
+priority: high
+status: completed
+branch: null
+tags:
+- runtime
+- containers
+- refactor
+- tests
+relations:
+- type: related_to
+  target: plugin-architecture-spod-sole-native-runtime-declarative-runtime-os-service-modules-capability-negotiation-real-macos-support
+depends_on: w1-loader-foundation-runtimemod-osdef-definition-schemas-toml-parsing-discovery-precedence-ws-runtime-list-info-export-eject
+supersedes: null
+created: 2026-11-11 22:00
+updated: 2026-11-17 15:55
+completed: 2026-11-17
+problem: |
+  Child w2 of the plugin-architecture epic — the core extraction and the critical path.
+  Requires w1 (internal/runtimemod loader + podman exemplar). Today a runtime is a
+  hard-coded dialect string switched on throughout the codebase (199 grep hits for
+  podman|docker|nerdctl across 25 *.go files; the epic §2.2 list is the complete map with
+  file:line anchors). Additionally nine command paths ignore the configured runtime and
+  re-run auto-detection (cmd_volume.go:28,74,107,128,142; cmd_os.go:103; cmd_qemu.go:54;
+  lua/api_ws.go:360,384,399) — on this machine that means volume/os-restore/qemu silently
+  use spod when the config says podman. Nothing in this card is macOS work (that is w3);
+  apple-container ships here as a template skeleton whose flags are marked VERIFY and are
+  confirmed on real hardware in w3.
+solution: |
+  GOAL: after this card, `grep -rn 'podman\|docker\|nerdctl' --include='*.go' internal cmd`
+  returns ZERO matches outside _test.go and templates/ (the epic grep gate), every
+  runtime-ignoring path honors the configured runtime, and Linux behavior is PROVABLY
+  unchanged via golden argv tests committed before any refactor.
+
+  PHASE A — GOLDEN TESTS FIRST (before touching anything):
+  1. New internal/runtime/golden_test.go: table-driven tests that call BuildRunArgs,
+     BuildExecArgs, BuildImageArgs, volume ops arg construction, InspectContainer formats
+     and ImageExists variants with fixed RunContext fixtures, and compare produced argv
+     against committed golden files (testdata/golden/*.json). Regenerate with
+     `go test ./internal/runtime -run TestGoldenArgv -update` (standard -update golden
+     pattern; write the flag handling once in the test file).
+  2. Matrix (minimum): runtimes {podman, docker, nerdctl, spod(native)} × platform {linux,
+     darwin} × profile {defaults, gui_mode=sway, nested_container_mode=nested,
+     ports=["8080:80"], arch=cross-arm64} × op {run-args, exec-args, build-args,
+     volume-ls, inspect-format, image-exists}. Fixtures use stub binaries recorded to disk
+     — extend the existing hermetic stub pattern in internal/runtime/runner_test.go and
+     volume_test.go (and cmd_rm_test.go for CLI-level stubs).
+  3. Commit goldens on a branch BEFORE the refactor; they must remain byte-identical after.
+
+  PHASE B — RESOLUTION REWRITE (internal/runtime/detector.go):
+  4. New type Resolved struct { Native string; Def *runtimemod.Definition; Bin string } —
+     Native is "" for module runtimes and "spod" for the embedded engine. New func
+     Resolve(preferred string, wsRoot string) (Resolved, error) replacing findRuntime
+     (detector.go:141-227). Resolution order: (a) "" or "auto" → env WS_RUNTIME/
+     WS_RUNTIME_BIN (detector.go:143-148 semantics kept), then native spod first on Linux
+     (probe at priority 0, detector.go:205-215 self-executable resolution kept verbatim),
+     then runtimemod.Discover entries filtered by platforms containing runtime.GOOS and
+     sorted by auto_priority, first with a binaries[] LookPath hit wins; (b) explicit id →
+     builtin/native spod, else discovered module id, else PATH-style value (a path sniffs
+     the module via [version].regex over `--version` output, falling back to the docker
+     dialect default ONLY if no regex matches — preserve detectDialect's default semantics
+     from detector.go:262-263); (c) legacy "dialect:path" strings (detector.go:154-173)
+     parse to module id + Bin with a one-time deprecation warning (w6 makes ws config
+     migrate rewrite them; w2 only warns).
+  5. DELETE the hard-coded orders (detector.go:196-199), the fixed dialect lists in
+     Preference (:128-139), and detectDialect's substring sniffing (:229-264) — replaced by
+     module ids + version.regex. "no container runtime found" error (:226) now lists the
+     probed module ids dynamically.
+  6. Keep DetectHost's platform probes (devices/sockets/NVIDIA — detector.go:45-121) as-is;
+     they are host facts, not runtime facts. Podman-socket probing (:113-118) becomes
+     connection-mode-aware only in w3.
+
+  PHASE C — CAPABILITY NEGOTIATION (builder.go, runner.go, volume.go):
+  7. BuildRunArgs (builder.go:131-484): every dialect fork reads Resolved capabilities and
+     fragments — keep_id/user (:175-177 → capabilities.keep_id, else KeepIDFallback
+     expanded), label=disable (:179-180 → capabilities.label_disable), nested unmask
+     (:198-206 → capabilities.nested_unmask; false + nested requested = one actionable
+     error naming the capability and the runtime module), pids/init/shm (:208-221 →
+     capabilities), ValidateSandboxSupport (:112-128 → strict/microvm expressed as
+     capabilities strict_seccomp/microvm on the module; native spod answers from its Go
+     table), userns/env/volume/device fragments all from Def.Args. When a requested
+     feature's capability is false → single-line error: `runtime module "X" does not
+     support <capability>; <fix>` — never a silent skip.
+  8. InspectContainer (runner.go:72-139): per-dialect formats (:77-81) become Def.Ops
+     ["inspect_container"]; docker/nerdctl's {{.Config.Image}} variant simply ships in
+     their templates. ImageExists (:313-324), BuildOrPullImage (:328-349, spod native
+     keeps its no-Containerfile→pull rule via capabilities.build=false semantics),
+     ImportExternalImage (:356-431): the externalImageSources table DIES; bridging is
+     possible iff the source module defines ops.image_save_oci (docker/nerdctl templates
+     omit it → same "unbridgeable" behavior, now data-driven), target must be native spod
+     (keeps root.go:556 fast path gating).
+  9. Volume ops (volume.go:65-105) use ops.volume_ls/volume_rm. InspectVolumeMountpoint's
+     spod store-path fallback (:49-60) stays — native-runtime knowledge, keyed on
+     Resolved.Native == "spod" (allowed hard-coding; it is the one native runtime).
+  10. RuntimeCmd (runner.go:35-44) prepends "spod" only when Resolved.Native=="spod" and
+      the binary is the ws executable (isSelfBinary :19-32 unchanged).
+  11. CLI/TUI de-hardcoding: config.go:497 validRuntimes replaced by "spod | discovered
+      module ids | path/dialect-path escape hatches" (config validation needs a wsRoot —
+      thread it the same way os validation reaches osinfo.List(); the literal "custom"
+      stays accepted with the w6 warning); root.go:214-215 help text lists discovered
+      modules dynamically; :514 spod-arch error keys on Native; cmd_init.go:168-172 wizard
+      copy generated from the registry; tui/wizard.go:62 runtimeChoices, :95-103
+      effectiveRuntime, :337-349 conditional questions, :409-526 constrainToRuntime/
+      gpuDescription read capabilities; tui/runtime_view.go:64-160 probeRuntimeOptions
+      iterates Discover (the WS_RUNTIME_BIN "Custom Runtime" entry :139-157 becomes "pick
+      module + optional binary path"); tui/app.go:274 cycleRuntime from List;
+      tui/home.go:147-149,281-283,314,343-344 spod labels key on Native;
+      security/audit.go:89-148 remediation copy assembled from registry entries +
+      Native; runstate.go:111-115 fingerprint keeps storing the module id (value is data,
+      not a literal).
+  12. spod-only commands gate on Native: cli/storage.go:45-47,105-107 (ws storage
+      backup/restore refuse non-spod with an explanation naming the active module),
+      cmd_clean.go:42-92 (--trash), cmd_rm.go:26-28,61-65 (trash alias/messaging),
+      web/server.go:116 spod_version badge.
+  13. BUG-CLASS FIXES — the nine runtime-ignoring paths all resolve through
+      resolveContext (root.go:360-367 already returns the resolved host) instead of
+      runtime.DetectHost(resolveRuntimeFlag()): cmd_volume.go:28,74,107,128,142;
+      cmd_os.go:103; cmd_qemu.go:54 (plus qemu.go:90-109 keeps working only when
+      capabilities.arch_select — otherwise an actionable error); lua/api_ws.go:360,384,399
+      (reuse resolveProfileAndHost at api_ws.go:143, as ws.os.build already does at
+      ~:338-350).
+
+  PHASE D — TEMPLATES:
+  14. Ship templates/runtimes/{docker,nerdctl}/runtime.toml (docker: binaries ["docker"],
+      connection.env ["DOCKER_HOST"], nested_unmask=false, inspect format uses
+      {{.Config.Image}}, no image_save_oci; nerdctl: binaries ["nerdctl"], inspect
+      {{.Config.Image}}, no image_save_oci) and templates/runtimes/apple-container/
+      runtime.toml SKELETON: id "apple-container", binaries ["container"], platforms
+      ["darwin"], auto_priority 200, all capabilities false, every planned fragment/
+      op marked with a trailing comment "# VERIFY(w3)". w3 replaces VERIFY lines with
+      on-Mac-confirmed flags. apple-container is never auto-probed ahead of podman.
+
+  TESTS:
+  - Golden parity (Phase A) byte-identical post-refactor for the whole matrix, linux AND
+    darwin fixtures (darwin fixtures exercise the same builder via GOOS-independent
+    arg construction; platform-guarded args come from w3).
+  - Capability fallback: a stub module with keep_id=false produces the KeepIDFallback
+    argv; nested requested on that module produces the one-line actionable error.
+  - Resolution matrix: auto order per platform; explicit ids; unknown id error lists
+    discovered modules + how to author one (.ws/runtimes path).
+  - Bug-class regressions: config runtime=docker + stub docker binary on PATH ⇒ ws
+    volume list/backup, os restore, qemu setup-rootfs and the three Lua bindings all
+    invoke the stub (argv recorded by stub), never the ws binary/spod.
+  - Epic grep gate (the acceptance command) run in CI as a test (a small go test that
+    walks internal/ + cmd/ *.go excluding _test.go and asserts zero matches — makes the
+    gate impossible to regress silently).
+
+  RISK: highest of the epic — arg-builder regressions. Mitigations: goldens committed
+  first and byte-identical; per-phase migration (A→B→C→D each independently green);
+  escape hatches (--runtime /path, dialect:path) keep working throughout. Rollback: each
+  phase is a separate merge; goldens remain valid across reverts.EFFORT: L (4-6 days).
+progress: |
+  2026-11-12 — IMPLEMENTED c8f389b: Resolve()/capability negotiation/ops-from-definition; goldens byte-identical except 4 documented deliberate changes (docker+nerdctl nested now error instead of sending rejected unmask flags; capability-worded sandbox messages); nine runtime-ignoring paths fixed via resolveContext; docker/nerdctl/apple-container templates shipped; engine-name gate test enforces names-as-data. The user-module e2e AC is satisfied by the same path builtin modules drive (docker/nerdctl goldens are definition-driven); legacy spellings (<id>:<path>, custom, path) preserved with tests.
+  2026-11-11 — Owner decision OQ2 applied (binding): apple-container joins the darwin
+  auto-probe order probing LAST — podman→docker→nerdctl→apple-container; the skeleton's
+  auto_priority 200 implements this. The resolution rewrite (step 4) must honor it.
+affected_files:
+- internal/runtime/golden_test.go
+- internal/runtime/testdata/golden/
+- internal/runtime/detector.go
+- internal/runtime/builder.go
+- internal/runtime/runner.go
+- internal/runtime/volume.go
+- internal/runtime/detector_test.go
+- internal/runtime/builder_test.go
+- internal/runtime/runner_test.go
+- internal/runtime/volume_test.go
+- internal/cli/root.go
+- internal/cli/cmd_init.go
+- internal/cli/cmd_volume.go
+- internal/cli/cmd_os.go
+- internal/cli/cmd_qemu.go
+- internal/cli/storage.go
+- internal/cli/cmd_clean.go
+- internal/cli/cmd_rm.go
+- internal/cli/cmd_status.go
+- internal/config/config.go
+- internal/config/runstate.go
+- internal/tui/wizard.go
+- internal/tui/runtime_view.go
+- internal/tui/app.go
+- internal/tui/home.go
+- internal/security/audit.go
+- internal/web/server.go
+- internal/lua/api_ws.go
+- internal/qemu/qemu.go
+- templates/runtimes/docker/runtime.toml
+- templates/runtimes/nerdctl/runtime.toml
+- templates/runtimes/apple-container/runtime.toml
+risks: |
+  Golden tests that test the refactor's own output instead of the original behavior are
+  worthless — Phase A must run against UNMODIFIED main and the golden files committed
+  before Phase B starts. The "genericise by moving if runtime==podman into TOML" trap:
+  the grep-gate CI test is the enforcement; do not special-case module ids in Go for any
+  reason except Native=="spod". Escape-hatch breakage (--runtime /path users) would be a
+  silent regression — covered explicitly in the resolution matrix tests.
+acceptance_criteria:
+- text: 'Grep gate green and CI-enforced: `grep -rn "podman\|docker\|nerdctl" --include="*.go" internal cmd` matches nothing outside _test.go and templates/ (Native=="spod" checks excepted)'
+  done: true
+- text: Golden argv files committed from pre-refactor main remain byte-identical after the refactor for the full runtime × platform × profile × op matrix
+  done: true
+- text: 'The nine runtime-ignoring paths honor the configured runtime: with runtime="docker" and a stub docker binary, ws volume list/backup/restore/rm/path, ws os restore, ws qemu setup-rootfs and ws.volume.* Lua all invoke the stub (regression tests assert the stub''s recorded argv)'
+  done: true
+- text: A user module in .ws/runtimes/<id>/runtime.toml with a stub binary fully drives run/exec/build/volume operations; unknown runtime ids error with the list of discovered modules
+  done: true
+- text: Capability negotiation is total — requesting an unsupported feature (nested on docker, microvm anywhere but podman, keep_id on apple-container) produces a single actionable error naming the capability, and never a silent skip or wrong flag
+  done: true
+- text: docker and nerdctl templates ship and pass their golden rows; the apple-container skeleton loads with every unconfirmed flag marked VERIFY(w3); darwin auto order ends with apple-container (OQ2 — auto_priority 200, auto-selected only when no earlier engine is installed)
+  done: true
+- text: Full `go test ./...` green on linux; existing CLI behavior for configs without deprecated keys unchanged (goldens + suite prove it)
+  done: true

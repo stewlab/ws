@@ -1,0 +1,27 @@
+hash: 4da6d0cbd56806b0
+title: 'Multi-arch + starter profiles: --platform emission, packages_file, minimal/dev/rust/python templates'
+priority: high
+status: completed
+branch: null
+tags:
+- ws
+- multiarch
+- templates
+- profiles
+- release
+relations: []
+depends_on: null
+supersedes: null
+created: 2026-11-17 21:53
+updated: 2026-11-17 21:53
+completed: 2026-11-17
+problem: |
+  arch never pinned --platform at build or run: on a multi-arch image (ubuntu) arch="x86_64" silently resolved to host-arch bits (the arch OS only ever worked because its registry serves amd64 under the arm64 manifest tag). packages_file was parsed but never consumed. Profile set was sparse (native template duplicated plain ws init defaults; user called it out).
+solution: |
+  PlatformFor/PlatformBuildArgs emit --platform linux/<arch> at build AND run for foreign arches (multi_arch capability + platform args fragment, data-driven; goldens lock it with a riscv64 case foreign on every host). packages_file layers a profile package list onto the built-in OS image build (drift-hash integrated; workspace recipes keep authority), ws init copies template companion files. Starter templates minimal (19s native build)/dev/rust (persistent-home rustup task)/python (uv+jupyter tasks), all apt-verified against noble arm64 2026-11-17; native profile removed; default os ubuntu; server template moved to ubuntu multiarch.
+progress: |
+
+affected_files: []
+risks: |
+
+acceptance_criteria: []

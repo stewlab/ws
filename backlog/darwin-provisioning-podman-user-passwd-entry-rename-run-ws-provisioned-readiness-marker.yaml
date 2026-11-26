@@ -1,0 +1,27 @@
+hash: dce3b441c0adc7dd
+title: 'Darwin provisioning: podman --user passwd-entry rename + /run/ws-provisioned readiness marker'
+priority: immediate
+status: completed
+branch: null
+tags:
+- ws
+- darwin
+- provisioning
+- sudo
+- release
+relations: []
+depends_on: null
+supersedes: null
+created: 2026-11-17 21:53
+updated: 2026-11-17 21:53
+completed: 2026-11-17
+problem: |
+  Two user-reported macOS failures: (1) sudo password-prompt loops on fresh/recreated containers — podman --user <uid>:<gid> auto-injects a passwd entry copied from the engine VM user db (uid 501 = "core", locked password), so the entrypoint saw the user as existing, exited early, and never wrote sudoers; (2) fish Permission denied after recreate — user-mapping change reshifts named-volume ownership, and getent passes before provisioning finishes, so attach raced the entrypoint.
+solution: |
+  Root-start flow everywhere (--userns=keep-id --user 0); entrypoint renames podman's pre-created passwd entry to WS_USER; /run/ws-provisioned marker written after the sudoers step and BEFORE slow chowns (getent is useless as a readiness signal); XDG ownership chown loop added to the workspace entrypoint copies. Golden argv darwin==linux byte-identical; regression tests lock all three fixes.
+progress: |
+
+affected_files: []
+risks: |
+
+acceptance_criteria: []

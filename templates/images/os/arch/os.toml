@@ -1,0 +1,21 @@
+id = "arch"
+name = "Arch Linux"
+description = "Rolling-release distribution with the base-devel toolchain and the official repositories"
+base_image = "docker.io/archlinux/archlinux:base-devel-20261026.0.616606"
+package_manager = "pacman"
+default_shell = "/usr/bin/fish"
+default_terminal = "kitty"
+gui_modes = ["sway", "labwc", "cage", "direct", "none"]
+supports_nested = true
+arches = ["x86_64", "aarch64", "riscv64"]
+
+[install]
+command = ["pacman", "-Syu", "--noconfirm", "{packages}"]
+
+[upgrade]
+# DisableSandboxSyscalls first: under qemu-user emulation (arch images are
+# effectively amd64-only in container registries) pacman's own seccomp filter
+# cannot load and every transaction dies with "error restricting syscalls via
+# seccomp: 22". The knob only relaxes pacman's in-container sandbox; images
+# built by ws bake the same setting (Containerfile).
+command = ["sh", "-c", "grep -q '^DisableSandboxSyscalls' /etc/pacman.conf 2>/dev/null || sed -i 's/^#DisableSandboxSyscalls/DisableSandboxSyscalls/' /etc/pacman.conf; sudo pacman -Syu --noconfirm && (if command -v paru >/dev/null 2>&1; then paru -Syu --noconfirm --aur; fi)"]

@@ -1,0 +1,26 @@
+hash: b9ce4776f32072c7
+title: 'macOS: track upstream libkrun virtiofs FAT/exFAT limitation and add a share-management subcommand'
+priority: low
+status: backlog
+branch: null
+tags:
+- ws
+- darwin
+- shares
+- podman-machine
+relations: []
+depends_on: null
+supersedes: null
+created: 2026-11-21 04:44
+updated: 2026-11-21 04:44
+completed: null
+problem: |
+
+solution: |
+
+progress: |
+
+affected_files: []
+risks: |
+
+acceptance_criteria: []

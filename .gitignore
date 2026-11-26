@@ -1,0 +1,50 @@
+# Binaries & build artifacts
+/ws
+ws.tmp
+*.exe
+*.test
+*.out
+/dist/
+/bin/
+
+# Go test & coverage artifacts
+*.coverprofile
+coverage.out
+coverage.html
+
+# Editor / IDE metadata
+*.swp
+*.swo
+*.swn
+*~
+.idea/
+.vscode/
+.zcode/
+*.sublime-*
+
+# OS metadata
+.DS_Store
+Thumbs.db
+
+# Local configuration overrides & testing state
+.ws/
+.probe/
+/spod-root/
+.ws/logs/
+.ws/*.log
+.ws/cache/
+.ws/tmp/
+config.local.toml
+*.local.sh
+*.tmp
+*.log
+
+# Go workspace overlays (local spod testing) — a replace to a host path
+# cannot resolve inside the container build
+go.work
+go.work.sum
+
+# ketl derived index files
+.ketl-*.jsonl
+backlog/.ketl-*.jsonl
+

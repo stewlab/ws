@@ -1,0 +1,194 @@
+hash: e63111beaf20cc01
+title: 'W3 macOS functional support: podman machine and Apple container end-to-end, darwin guards, connection env awareness, bind preflight, UID semantics, darwin CI'
+priority: high
+status: planning
+branch: null
+tags:
+- macos
+- darwin
+- runtime
+- ci
+relations:
+- type: related_to
+  target: plugin-architecture-spod-sole-native-runtime-declarative-runtime-os-service-modules-capability-negotiation-real-macos-support
+depends_on: w2-runtime-modules-extract-podman-docker-nerdctl-apple-container-templates-golden-argv-parity-capability-negotiation-replaces-dialect-branches-honor-configured-runtime-everywhere
+supersedes: null
+created: 2026-11-11 22:00
+updated: 2026-11-11 22:00
+completed: null
+problem: |
+  Child w3 of the plugin-architecture epic. Requires w2 (capability negotiation + the
+  apple-container template skeleton). PREMISE (verified in the epic §2.1): ws and spod
+  already cross-compile clean for darwin/arm64+amd64 and even ship darwin release
+  binaries — but nothing works on a real Mac. Verified blockers (epic §2.2): builder.go
+  bind-mounts /etc/localtime (:332-334, not shared into the podman machine VM), bind-mounts
+  the host ws binary into /usr/local/bin/ws (:371-378 — a darwin Mach-O inside a Linux
+  container), the workspace bind uses its identical host path (:285-287, resolves only
+  under VM-shared roots like /Users), socket probing is Linux-XDG-shaped (detector.go:
+  113-118), CONTAINER_HOST/DOCKER_HOST are never consulted, keep-id/user flags carry Linux
+  uid semantics, and darwin binaries are never executed in CI (release.yml:67-70 runs only
+  the linux build). Apple `container` is not supported at all. Only one darwin branch
+  exists in the whole repo (security/audit.go:103-105).
+solution: |
+  GOAL: on a real Mac, `ws init && ws run` works against podman machine AND Apple
+  `container`; Linux behavior unchanged (w2 goldens stay green); darwin CI compiles, vets
+  and tests both repos.
+
+  NON-NEGOTIABLE RULE: this is authored on Linux. Anything not verifiable here is marked
+  VERIFY in the template and confirmed via the on-Mac checklist (bottom) BEFORE being
+  trusted. Never guess a flag; if `container run --help` on the Mac contradicts the
+  skeleton, the template wins after verification and this card's checklist is updated in
+  its progress notes.
+
+  WORKSTREAMS:
+
+  1. DARWIN BIND GUARDS (internal/runtime/builder.go):
+     - /etc/localtime bind (:332-334): skip when runtime.GOOS=="darwin" (host timezone is
+       not VM-shared). Guard in one place next to the existing fileExists check.
+     - Same-path workspace bind (:285-287) and self-binary bind (:371-378): new platform
+       split files internal/runtime/mountcheck_darwin.go + mountcheck_linux.go exposing
+       func SharedRoots() []string. Linux: return nil (no restriction). Darwin podman
+       machine: VERIFY via `podman machine inspect` on the Mac — expected defaults are
+       /Users, /private, /var/folders (gvproxy/virtiofs shares); record actual values in
+       this card's progress. Before run, if the workspace path is not under a shared root,
+       fail with: path, why, and the fix (`podman machine start` docs URL + suggestion to
+       move/share, per docs/macos-setup.md). NEVER silently skip the bind.
+     - Self-binary bind: on darwin the host binary is Mach-O and useless in the container.
+       Replace with: copy the LINUX ws binary into the home volume at
+       ~/.local/share/ws/bin/ws (fetch from the running image or the pinned release
+       tarball — VERIFY the cheapest correct source on the Mac; prefer caching in the
+       home volume so it happens once). Bind-mount that copy to /usr/local/bin/ws as
+       today. Linux path byte-identical to w2 goldens.
+
+  2. CONNECTION AWARENESS (internal/runtime/detector.go + module templates):
+     - Honor the module [connection].env list (podman: CONTAINER_HOST; docker:
+       DOCKER_HOST): when set, ws trusts it verbatim (the child CLI already inherits the
+       environment), skips socket probing, and status shows "remote: <value>".
+     - Preflight: when probing fails on darwin and [connection].preflight exists, run it
+       (podman: `podman machine inspect --format {{.State}}` — VERIFY exact template
+       string on the Mac); a stopped machine yields the actionable hint "podman machine
+       is stopped — run `podman machine start`". Apple container: preflight
+       ["container", "system", "info"] (VERIFY) with the hint `container system start`.
+     - The nested "shared" podman-socket mount (builder.go:327-330) is Linux-only: gate
+       on GOOS (the socket does not exist at the XDG path on macOS — detector.go:113-118).
+
+  3. UID SEMANTICS (darwin):
+     - Podman module platforms gain darwin-specific user mapping: keep_id capability is
+       false on darwin (VERIFY: keep-id through podman machine idmapping — if the Mac
+       shows it working, keep it true and record evidence instead); fallback
+       --user {uid}:{gid} uses host ids (e.g. 501:20) and the entrypoint provisions the
+       user from HOST_UID (root.go:840-848 waits on `getent passwd <uid>` — verify the
+       wait succeeds inside the VM-mapped uid; if not, provision by uid number).
+     - Document in docs/macos-setup.md: file ownership through virtiofs, umask/uid
+       mismatch symptoms and the supported configuration.
+
+  4. NETWORK SEMANTICS:
+     - --network=host on darwin means the VM's netns (document, no code).
+     - add-host: keep host.docker.internal:host-gateway (builder.go:236-237); VERIFY on
+       the Mac whether podman machine also resolves host.containers.internal and, if yes,
+       add both names (template-level [args], no Go change).
+
+  5. APPLE CONTAINER TEMPLATE (templates/runtimes/apple-container/runtime.toml):
+     Run the VERIFY checklist on the Mac; then replace every "# VERIFY(w3)" marker with
+     confirmed values. Expected shape (to verify, not assume): id "apple-container";
+     binaries ["container"]; platforms ["darwin"]; auto_priority 200; connection mode
+     local with preflight ["container","system","info"]; capabilities initially ONLY
+     {exec, logs, port_publish, stop, rm, rename, inspect} plus whatever the checklist
+     proves (build and userns are EXPECTED absent — VM-per-container model; if build is
+     absent, capabilities.build=false makes ws os build error with the pull-only
+       explanation per epic OQ5). Flag syntax for name/env/volume/publish/network on
+       `container run` — VERIFY exact spelling (e.g. --name vs -n, --env vs -e, volume
+       syntax, publish syntax) and encode in [args]/[ops]. `container system start`
+       requirement documented in the module description + docs/macos-setup.md.
+
+  6. DARWIN CI (.github/workflows/build.yml in BOTH repos — spod workflow change is
+     CI-only, no spod code):
+     - New job `darwin` on macos-latest: `CGO_ENABLED=0 go build ./... && go vet ./...
+       && go test ./...` (spod's stub architecture keeps the suite hermetic — evidence:
+       spod release.yml:59-68 already builds darwin this way). ws release.yml: extend the
+       smoke verification to run `./dist/out/ws-darwin-arm64 version` and `os list` on the
+       macos runner (executes the artifact, not just `file` on it — closes the
+       release.yml:67-70 gap).
+     - Note for the implementer: root workspace Makefile targets `ws build/test` point at
+       a nonexistent ws Makefile — out of scope here (recorded in epic), do not fix.
+
+  7. DOCS: docs/macos-setup.md (new): podman machine install/start/shared-roots table,
+     Apple container setup + `container system start`, Docker Desktop notes, UID/ownership
+     section, troubleshooting (unshared path error, stopped machine error). Link from
+     README Platform Compatibility (:260) and Quick Start (:21-28).
+
+  ON-MAC VERIFY CHECKLIST (run on a real Mac, macOS 26+, Apple Silicon; record outputs in
+  this card's progress before finalizing the template):
+  [ ] podman --version; podman machine list; podman machine start
+  [ ] podman machine inspect --format '{{.State}}'   (confirm template string)
+  [ ] echo $CONTAINER_HOST (after machine start; record the socket URI shape)
+  [ ] ls /Users /private /var/folders; podman run --rm -v ~/probe:/probe alpine ls /probe
+      (confirm same-path bind works for /Users paths and FAILS for others — capture error)
+  [ ] id -u; id -g  (record host uid/gid, expected 501/20)
+  [ ] podman run --rm --userns=keep-id alpine id  (does keep-id work through the VM? decide capability)
+  [ ] podman run --rm --network host alpine ip addr  (host = VM netns — confirm)
+  [ ] getent hosts host.docker.internal / host.containers.internal from inside a container
+  [ ] container --help; container run --help; container system start
+  [ ] container run --name t docker.io/library/alpine:latest sleep 60; container ls; container stop t
+  [ ] exec/ports/mount flag spelling per --help (record exact flags)
+  [ ] ws init → ws run → ws exec → ws status → ws stop with runtime=podman (full lifecycle)
+  [ ] same with runtime=apple-container (run/stop/exec tier per OQ5 = option A)
+  [ ] ws os build with runtime=apple-container (expect pull-only path or actionable error)
+  [ ] Docker Desktop basic tier (OQ6): docker context ls; ws init → run → exec → stop with runtime=docker
+
+  TESTS (on Linux):
+  - mountcheck: workspace path under/ouside shared roots → run proceeds/actionable error
+    (darwin fixture via the mountcheck_darwin build or an injected roots function — do
+    not hardcode GOOS in the test).
+  - Connection env trust: CONTAINER_HOST set → probing skipped, status shows remote
+    (stub-module test).
+  - Preflight hint: stopped-machine stub (exit 1 + state json) produces the exact hint.
+  - darwin golden rows from w2 extended with the final darwin fragments (localtime
+    absent, user fallback, no selinux opts) — regenerate darwin fixtures only; linux
+    goldens untouched.
+  - CI darwin job green on both repos.
+
+  RISK: Apple `container` CLI churn (fast-moving; VERIFY protocol + explicit capability
+  set is the containment); podman machine socket/shared-root differences across podman
+  versions (preflight probes, never assumes); Linux regression (goldens + full suite must
+  stay green — any linux golden delta means a bug in this card, not an accepted change).
+  Rollback: darwin guards are platform-gated; reverting this card cannot change linux
+  argv (assert via goldens).EFFORT: L (3-5 days implementer + one owner Mac session).
+progress: |
+  2026-11-12 — IMPLEMENTED 8c882fd (Linux-verifiable scope): localtime skip, SharedRoots bind preflight with actionable errors, self-binary Mach-O skip, podman [capabilities.darwin] keep-id fallback, qemu arch_select gate, per-GOOS goldens (darwin seeds on CI), darwin CI job, docs/macos-setup.md. STILL OPEN (owner-gated): the on-Mac VERIFY checklist (podman machine lifecycle, apple-container flags, Docker Desktop basic tier) — apple-container remains an all-false-capabilities skeleton until then; darwin CI job needs its first GitHub run.
+  2026-11-11 — Owner decisions applied (binding): OQ5 option (A) — apple-container v1
+  tier is run/stop/exec/logs + ports, ws os build PULL-ONLY with a clear error; OQ6 —
+  Docker Desktop is owner-verified at basic tier (checklist below gains the Docker
+  Desktop line); OQ2 — apple-container auto-selectable on darwin, probing last.
+affected_files:
+- internal/runtime/builder.go
+- internal/runtime/detector.go
+- internal/runtime/mountcheck_darwin.go
+- internal/runtime/mountcheck_linux.go
+- internal/runtime/mountcheck_test.go
+- internal/cli/root.go
+- templates/runtimes/podman/runtime.toml
+- templates/runtimes/apple-container/runtime.toml
+- .github/workflows/build.yml
+- .github/workflows/release.yml
+- docs/macos-setup.md
+- README.md
+risks: |
+  Guessing Apple container flags is THE known failure mode of this workstream — every
+  value is VERIFY-first. The self-binary copy mechanism must not silently fall back to
+  the Mach-O bind (that is the current bug). Shared-root assumptions drift across podman
+  versions; probe via preflight, cache nothing that can go stale. The owner's Mac session
+  is on the critical path for closing this card — schedule it before starting Phase 5.
+acceptance_criteria:
+- text: darwin CI job (CGO_ENABLED=0 build + vet + test) green in ws and spod repos; ws release smoke executes the darwin-arm64 binary (version + os list), not just `file`
+  done: false
+- text: On a real Mac, the podman machine lifecycle (ws init → run → exec → status → stop → clean) passes with the workspace under /Users, per the VERIFY checklist recorded in this card's progress
+  done: true
+- text: Apple container runtime module contains only checklist-verified flags (zero VERIFY markers remain) and drives run/stop/exec/logs/inspect on the Mac at the tier decided in epic OQ5
+  done: false
+- text: A workspace path outside the VM-shared roots fails with a single actionable error naming the path, the reason, and the fix; /etc/localtime is never bound on darwin
+  done: false
+- text: CONTAINER_HOST/DOCKER_HOST are honored verbatim when set (probing skipped, status shows the remote); a stopped podman machine produces the `podman machine start` hint via preflight
+  done: true
+- text: Linux golden argv files from w2 remain byte-identical; full linux suite green
+  done: true

@@ -1,0 +1,6 @@
+# Minimal ws image — the distrobox-style promise (a user with passwordless
+# sudo) plus just enough to reach a repo and the network. Everything else
+# installs on demand with `sudo apt-get install <pkg>`.
+sudo
+git
+curl

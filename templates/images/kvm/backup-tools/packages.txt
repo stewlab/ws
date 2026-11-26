@@ -1,0 +1,16 @@
+# backup-tools sidecar package list (Alpine, official repos only).
+# Lines starting with '#' and blank lines are ignored; the Containerfile
+# consumes this list verbatim.
+
+# The backup toolchain itself.
+borgbackup
+borgmatic
+rclone
+
+# ssh transport for ssh:// repositories: client only (config, keys, and
+# known_hosts are bind-mounted from the host at run time).
+openssh-client
+
+# rclone talks to https remotes (Google Drive, S3, …).
+ca-certificates
+tzdata

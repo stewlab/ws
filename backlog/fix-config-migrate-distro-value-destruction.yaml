@@ -1,0 +1,26 @@
+hash: 9c41d5e7a2f80b63
+title: Fix config migrate — legacy defaults.distro value silently destroyed
+priority: immediate
+status: completed
+branch: fix/config-migrate-distro-preservation
+tags:
+- ws,config,migration,data-loss,blocker,integration-campaign
+relations: []
+depends_on: null
+supersedes: null
+created: 2026-11-14 18:20
+updated: 2026-11-17 15:55
+problem: |-
+  Integration campaign (track F): legacy `[defaults] distro = 'ubuntu'` is silently
+  IGNORED — Load seeds os='arch' and only un-masks nested_container_mode
+  (internal/config/config.go:519-521; foldDeprecated records a note but never
+  promotes distro into an empty os). Result: distro='ubuntu' resolves to
+  os='arch' (x86_64 qemu on arm64!), and `ws config migrate --write` then
+  rewrites that corruption into the file — the user's chosen OS value is
+  destroyed on every migrated legacy config.
+solution: |-
+  In foldDeprecated (or Load), when Defaults.OS is empty and Distro is set,
+  promote Distro into OS (mirror the NestedContainerMode handling) before
+  defaults seeding; keep emitting the deprecation note. Add a unit test:
+  config with distro='ubuntu', no os → Load → OS == 'ubuntu'; migrate --write
+  preserves 'ubuntu'.

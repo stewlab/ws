@@ -1,0 +1,67 @@
+# Ubuntu 24.04 LTS package list for ws
+
+# ── system / CLI tools ──
+sudo
+git
+openssh-client
+curl
+wget
+unzip
+zip
+less
+tree
+man-db
+jq
+ripgrep
+fd-find
+bat
+rsync
+rclone
+duf
+btop
+ca-certificates
+locales
+tzdata
+libcap2-bin
+
+# ── shells / multiplexers ──
+bash
+zsh
+fish
+tmux
+
+# ── display / wayland / audio ──
+sway
+swaybg
+xwayland
+cage
+labwc
+waybar
+wl-clipboard
+kitty
+adwaita-icon-theme
+dbus
+dbus-x11
+pipewire
+pipewire-pulse
+pulseaudio-utils
+
+# ── podman & namespaces ──
+podman
+fuse-overlayfs
+uidmap
+catatonit
+# passt provides pasta: podman 5 rootless networking — ubuntu does not
+# pull it in as a dependency (arch does), and without it every nested
+# run dies with "could not find pasta"
+passt
+
+# ── cross-platform QEMU user-mode ──
+qemu-user-static
+
+# ── dev toolchains ──
+build-essential
+golang-go
+python3
+python3-pip
+python3-venv
