@@ -27,6 +27,41 @@ ws run --runtime nerdctl           # Use nerdctl
 ws run --runtime spod --net host   # Use built-in spod runtime
 ```
 
+### spod prerequisites on Linux (user namespaces)
+
+The embedded engine is rootless and daemonless: starting a container
+creates a **user namespace** and unshares the mount, PID, IPC, and UTS
+namespaces — no root, no setuid helpers. Kernels that deny unprivileged
+user namespace creation break container start with an opaque `EPERM`.
+**Ubuntu 23.10 and 24.04 ship AppArmor defaults that do exactly this**
+(`kernel.apparmor_restrict_unprivileged_userns=1`); the failure surfaces
+deep inside libcontainer as `failed to unshare ... Operation not permitted`.
+
+ws handles this before it can waste your time: `ws run`/`ws start` probes
+the exact namespace sequence before building anything and fails with the
+remedies, and `ws doctor` reports it as the `userns` check. Two fixes,
+either one sufficient:
+
+1. Grant the ws binary the `userns,` permission with the shipped profile
+   — nothing else is widened:
+
+   ```sh
+   sudo install -m 0644 contrib/apparmor/ws /etc/apparmor.d/ws
+   sudo apparmor_parser -r /etc/apparmor.d/ws
+   ```
+
+2. Or lift the restriction system-wide (every unprivileged binary may then
+   create user namespaces). Persist it across reboots by writing the value
+   to a file under `/etc/sysctl.d/`:
+
+   ```sh
+   sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+   ```
+
+The probe re-executes the ws binary itself, so it reflects exactly what a
+container start will attempt — including the case where a profile covers
+one install path of ws but you run another.
+
 ## Custom Runtimes & Engine Wrappers
 
 Any engine is a runtime module. The legacy spellings below still work
