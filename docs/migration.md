@@ -10,7 +10,7 @@ This release makes container engines and OSes declarative modules. **Nothing bre
 | OSes fixed in Go (arch, ubuntu, fedora, alpine, freebsd) | OS modules (`ws os list` shows source); add yours in `.ws/container/os/<id>/` |
 | `[remotes.<n>] forgejo_port/ollama_port/...` | `[remotes.<n>.services] <module> = "<port>"` — any module can declare a remote |
 | `ws service check` alias "doctor" | `ws doctor` is a global preflight; service check keeps `check`/`test` |
-| Volume helper image baked in | `[defaults] volume_helper_image` (default unchanged) |
+| Volume helper image baked in | top-level `volume_helper_image` (default unchanged) |
 | Engine-specific behavior keyed on names | Capability negotiation: unsupported requests fail with one actionable error |
 
 ## Known behavior changes (deliberate)

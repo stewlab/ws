@@ -174,7 +174,13 @@ func RunWizard(workspaceRoot string, flags WizardFlags) error {
 	guiChoice := first(flags.Gui, cfg.Defaults.GuiMode)
 	archChoice := qemu.NormalizeArchKeepNative(first(flags.Arch, cfg.Defaults.Arch, "native"))
 	homeChoice := first(flags.Home, cfg.Defaults.HomeMode, "isolated")
-	networkChoice := first(flags.Network, cfg.Defaults.NetworkMode, "host")
+	// A saved config's network_mode is a choice the wizard wrote earlier;
+	// only a fresh configuration gets the runtime-aware default.
+	savedNetwork := ""
+	if cfg.LoadedPath != "" {
+		savedNetwork = cfg.Defaults.NetworkMode
+	}
+	networkChoice := seedNetworkChoice(flags.Network, savedNetwork, runtimeChoice)
 	nestedChoice := first(flags.NestedContainers, cfg.Defaults.NestedContainerMode, "off")
 	nameChoice := first(flags.Name, cfg.Defaults.ContainerName, config.DefaultContainerName(targetDir))
 	gpuChoice := firstBool(flags.GPU, cfg.Hardware.GPU)
@@ -273,6 +279,11 @@ func RunWizard(workspaceRoot string, flags WizardFlags) error {
 			archChoice = "native"
 		}
 		effective := effectiveRuntime(runtimeChoice)
+
+		// The runtime answer may have changed in phase 1; re-derive the
+		// network preselection for it unless the user or a saved config
+		// already chose one.
+		networkChoice = seedNetworkChoice(flags.Network, savedNetwork, runtimeChoice)
 
 		// Phase 2: everything that depends on the phase 1 answers. GUI
 		// options are filtered to the OS's compositors, the architecture
@@ -507,6 +518,26 @@ func RunWizard(workspaceRoot string, flags WizardFlags) error {
 	}
 
 	return nil
+}
+
+// DefaultNetworkMode is the network answer for a fresh configuration: spod
+// supports host networking only, while external runtimes isolate by default
+// and reach the host through host-gateway aliases and published ports.
+func DefaultNetworkMode(runtimeChoice string) string {
+	if effectiveRuntime(runtimeChoice) == "spod" {
+		return "host"
+	}
+	return "private"
+}
+
+// seedNetworkChoice resolves the wizard's network answer: an explicit flag
+// wins, a saved config keeps the value it was written with, and a fresh
+// configuration defaults to the chosen runtime's mode.
+func seedNetworkChoice(flag, saved, runtimeChoice string) string {
+	if mode := first(flag, saved); mode != "" {
+		return mode
+	}
+	return DefaultNetworkMode(runtimeChoice)
 }
 
 // constrainToRuntime forces the answers a runtime cannot honor to its fixed

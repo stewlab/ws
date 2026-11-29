@@ -16,7 +16,7 @@ Each OS runs in its own container with a dedicated persistent home volume (`<con
 
 ws pulls images at your host's native architecture when the OS publishes one — Ubuntu, Fedora, and Alpine have real multi-arch images and run native on arm64. **Arch is the exception**: its container registry is x86_64-only in practice (the manifest's arm64 entry serves the amd64 image — verified 2026-11-15 via `uname -m` under `--platform linux/arm64`), so Arch on arm64 always runs under rootless **qemu-user emulation**: functional, but CPU-heavy work is several times slower. Consequences baked into the arch image: pacman's `DisableSandboxSyscalls` knob is enabled (its seccomp filter cannot load under qemu) and the default downloader is used (a curl `XferCommand` fails under qemu). For compile-heavy work on Apple Silicon stay on the default Ubuntu image (native arm64) — plain `ws init` already sets that up.
 
-An explicit `arch = "x86_64"` (or any foreign arch) always emulates, via the qemu mode configured per workspace (`qemu_mode`); `ws qemu status|setup-rootfs` manages the foreign sysroots.
+An explicit `arch = "x86_64"` (or any foreign arch) always emulates via rootless qemu-user; `ws qemu status|setup-rootfs` manages the foreign sysroots. (The `qemu_mode` key is accepted in config.toml for forward compatibility but does not change emulation.)
 
 ## Customizing and Adding Operating Systems
 

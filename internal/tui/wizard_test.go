@@ -220,3 +220,62 @@ func TestRunWizardCoercesUnportableAnswers(t *testing.T) {
 		t.Errorf("alpine cannot nest containers; wizard saved %q", cfg.Defaults.NestedContainerMode)
 	}
 }
+
+func TestDefaultNetworkMode(t *testing.T) {
+	if got := DefaultNetworkMode("spod"); got != "host" {
+		t.Fatalf("spod: got %q, want host (the engine supports host networking only)", got)
+	}
+	if got := DefaultNetworkMode("podman"); got != "private" {
+		t.Fatalf("podman: got %q, want private", got)
+	}
+	// auto resolves to the embedded engine only where it can run; the
+	// expectation is platform-honest so the suite passes everywhere.
+	autoWant := "private"
+	if goruntime.GOOS == "linux" {
+		autoWant = "host"
+	}
+	if got := DefaultNetworkMode("auto"); got != autoWant {
+		t.Fatalf("auto: got %q, want %q", got, autoWant)
+	}
+}
+
+// TestSeedNetworkChoice locks the seed precedence for the wizard's network
+// answer: an explicit flag, then a saved config's value, then the chosen
+// runtime's default.
+func TestSeedNetworkChoice(t *testing.T) {
+	if got := seedNetworkChoice("host", "private", "podman"); got != "host" {
+		t.Fatalf("the flag must win: got %q", got)
+	}
+	if got := seedNetworkChoice("", "private", "spod"); got != "private" {
+		t.Fatalf("a saved config keeps its value: got %q", got)
+	}
+	if got := seedNetworkChoice("", "", "spod"); got != "host" {
+		t.Fatalf("fresh spod default: got %q, want host", got)
+	}
+	if got := seedNetworkChoice("", "", "podman"); got != "private" {
+		t.Fatalf("fresh podman default: got %q, want private", got)
+	}
+}
+
+// TestRunWizardFreshNetworkDefault pins the end-to-end behavior: a fresh
+// configuration on an external runtime defaults to private networking,
+// while the embedded engine keeps host.
+func TestRunWizardFreshNetworkDefault(t *testing.T) {
+	for _, tc := range []struct{ runtime, want string }{
+		{"podman", "private"},
+		{"spod", "host"},
+	} {
+		dir := t.TempDir()
+		t.Setenv("HOME", dir)
+		if err := RunWizard(dir, WizardFlags{Dir: dir, OS: "ubuntu", Runtime: tc.runtime, Yes: true}); err != nil {
+			t.Fatal(err)
+		}
+		cfg, err := config.Load(filepath.Join(dir, ".ws", "config.toml"), dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.Defaults.NetworkMode != tc.want {
+			t.Errorf("runtime %s: network_mode = %q, want %q", tc.runtime, cfg.Defaults.NetworkMode, tc.want)
+		}
+	}
+}
