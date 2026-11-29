@@ -61,9 +61,14 @@ func checkSpodUserns() error {
 }
 
 // maybeRunUsernsProbe is the probe child: the parent forked it into a fresh
-// user namespace, so the remaining namespaces are what a container start
-// will ask for. Reports the outcome via exit code.
+// user namespace after setting usernsProbeEnv, so the remaining namespaces
+// are what a container start will ask for. Reports the outcome via exit
+// code. An unmarked process must fall through — this runs before every
+// ws command, not only under the probe.
 func maybeRunUsernsProbe() {
+	if os.Getenv(usernsProbeEnv) == "" {
+		return
+	}
 	if err := unix.Unshare(unix.CLONE_NEWNS | unix.CLONE_NEWPID | unix.CLONE_NEWIPC | unix.CLONE_NEWUTS); err != nil {
 		if errors.Is(err, unix.EPERM) {
 			os.Exit(probeExitBlocked)
