@@ -2,8 +2,13 @@ package cli
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -62,8 +67,32 @@ Pass --template <name> (e.g. --template server) to initialize from a built-in pr
 				if err != nil {
 					return fmt.Errorf("unknown profile template %q: %w", profileTemplate, err)
 				}
+				// The flag answers are the user's choices: apply them to the
+				// template text directly — a load+save round-trip would
+				// reformat the file and strip its comments.
+				cfgBytes = applyTOMLSets(cfgBytes, templateOverrides(initFlags, cmd))
+				// A fresh template config defaults to the runtime's network
+				// mode, mirroring the wizard; the template text itself stays
+				// runtime-neutral.
+				if initFlags.Network == "" {
+					if _, ok := tomlTableValue(cfgBytes, "defaults", "network_mode"); !ok {
+						runtimeChoice := initFlags.Runtime
+						if runtimeChoice == "" {
+							runtimeChoice, _ = tomlTableValue(cfgBytes, "defaults", "runtime")
+						}
+						cfgBytes = applyTOMLSets(cfgBytes, map[string]map[string]any{
+							"defaults": {"network_mode": tui.DefaultNetworkMode(runtimeChoice)},
+						})
+					}
+				}
 				if err := os.WriteFile(cfgPath, cfgBytes, 0644); err != nil {
 					return err
+				}
+				// The written config must load and validate: a bad flag
+				// value or a broken template fails here, not at the next
+				// `ws run`.
+				if _, err := config.Load(cfgPath, targetDir); err != nil {
+					return fmt.Errorf("the generated configuration is invalid: %w", err)
 				}
 				hasLua := false
 				if luaBytes, err := template.Read(filepath.Join("profiles", profileTemplate, "ws.lua")); err == nil {
@@ -90,14 +119,6 @@ Pass --template <name> (e.g. --template server) to initialize from a built-in pr
 					}
 				}
 				config.EnsureGitignore(wsDir)
-
-				// Apply user-specified container name if provided via flag
-				if initFlags.Name != "" {
-					if cfg, cErr := config.Load(cfgPath, targetDir); cErr == nil {
-						cfg.Defaults.ContainerName = initFlags.Name
-						_ = cfg.Save(cfgPath)
-					}
-				}
 
 				createdSitePath := ""
 				if siteFlag {
@@ -216,4 +237,166 @@ Pass --template <name> (e.g. --template server) to initialize from a built-in pr
 	initCmd.Flags().BoolVarP(&initFlags.Yes, "yes", "y", false, "Non-interactive: apply flags, configuration, and defaults without prompts")
 	initCmd.Flags().BoolVarP(&initFlags.Force, "force", "f", false, "Overwrite existing .ws/config.toml without confirmation")
 	return initCmd
+}
+
+// templateOverrides collects the flags set for `ws init --template` as TOML
+// assignments per table. Only explicitly set flags appear; the template's
+// own values win for everything else.
+func templateOverrides(f tui.WizardFlags, cmd *cobra.Command) map[string]map[string]any {
+	sets := map[string]map[string]any{}
+	add := func(table, key string, value any) {
+		if sets[table] == nil {
+			sets[table] = map[string]any{}
+		}
+		sets[table][key] = value
+	}
+	for _, s := range []struct{ key, value string }{
+		{"container_name", f.Name},
+		{"os", f.OS},
+		{"runtime", f.Runtime},
+		{"gui_mode", f.Gui},
+		{"arch", f.Arch},
+		{"home_mode", f.Home},
+		{"network_mode", f.Network},
+		{"nested_container_mode", f.NestedContainers},
+	} {
+		if s.value != "" {
+			add("defaults", s.key, s.value)
+		}
+	}
+	for _, s := range []struct{ table, key, flag string }{
+		{"hardware", "gpu", "gpu"},
+		{"hardware", "audio", "audio"},
+		{"hardware", "kvm", "kvm"},
+		{"defaults", "update_on_create", "update"},
+	} {
+		if cmd.Flags().Changed(s.flag) {
+			value, _ := cmd.Flags().GetBool(s.flag)
+			add(s.table, s.key, value)
+		}
+	}
+	return sets
+}
+
+// applyTOMLSets edits a TOML document textually: each listed key is set in
+// its table, replacing an existing assignment line (its indentation and
+// trailing comment survive) or inserting one right after the table header.
+// Comments elsewhere and the key order are untouched, so a template stays a
+// reviewable starting document instead of a reformatted dump.
+//
+// The editor understands the plain assignments these templates use — quoted
+// strings, bare booleans, and trailing comments; a '#' inside a quoted
+// value would be mistaken for a comment.
+func applyTOMLSets(data []byte, tables map[string]map[string]any) []byte {
+	// Pass 1: replace the assignments that exist.
+	lines := strings.Split(string(data), "\n")
+	section := ""
+	replaced := map[string]bool{}
+	for i, line := range lines {
+		if header := tomlSection(line); header != "" {
+			section = header
+			continue
+		}
+		for key, value := range tables[section] {
+			if replaced[section+"\x00"+key] {
+				continue
+			}
+			if newline, ok := replaceAssignment(line, key, value); ok {
+				lines[i] = newline
+				replaced[section+"\x00"+key] = true
+			}
+		}
+	}
+	// Pass 2: insert the keys a table lacks right after its header, and
+	// append tables the document does not have at all.
+	var out []string
+	present := map[string]bool{}
+	for _, line := range lines {
+		if header := tomlSection(line); header != "" {
+			present[header] = true
+			out = append(out, line)
+			for _, key := range slices.Sorted(maps.Keys(tables[header])) {
+				if !replaced[header+"\x00"+key] {
+					out = append(out, formatAssignment(key, tables[header][key]))
+				}
+			}
+			continue
+		}
+		out = append(out, line)
+	}
+	var missing []string
+	for _, table := range slices.Sorted(maps.Keys(tables)) {
+		if present[table] {
+			continue
+		}
+		missing = append(missing, "["+table+"]")
+		for _, key := range slices.Sorted(maps.Keys(tables[table])) {
+			missing = append(missing, formatAssignment(key, tables[table][key]))
+		}
+	}
+	if len(missing) > 0 {
+		out = append(out, missing...)
+	}
+	return []byte(strings.Join(out, "\n"))
+}
+
+// tomlSection returns the table name of a header line, or "" for anything
+// else. Array-of-table entries (e.g. [[mounts]]) are reported with their
+// doubled brackets stripped, which keeps them distinct from the plain
+// tables this editor targets only by exact name.
+func tomlSection(line string) string {
+	trimmed := strings.TrimSpace(line)
+	if !strings.HasPrefix(trimmed, "[") || !strings.HasSuffix(trimmed, "]") {
+		return ""
+	}
+	return strings.Trim(trimmed, "[]")
+}
+
+// replaceAssignment rewrites one key's value, keeping everything around it.
+func replaceAssignment(line, key string, value any) (string, bool) {
+	re := regexp.MustCompile(`^(\s*` + key + `\s*=\s*)(.*?)(\s*)(#.*)?$`)
+	m := re.FindStringSubmatch(line)
+	if m == nil {
+		return "", false
+	}
+	return m[1] + formatTOMLValue(value) + m[3] + m[4], true
+}
+
+// tomlTableValue returns a table's key as a string, unquoting quoted values.
+func tomlTableValue(data []byte, table, key string) (string, bool) {
+	section := ""
+	for _, line := range strings.Split(string(data), "\n") {
+		if header := tomlSection(line); header != "" {
+			section = header
+			continue
+		}
+		if section != table {
+			continue
+		}
+		re := regexp.MustCompile(`^\s*` + key + `\s*=\s*(.*?)\s*(#.*)?$`)
+		m := re.FindStringSubmatch(line)
+		if m == nil {
+			continue
+		}
+		return strings.Trim(m[1], `"`), true
+	}
+	return "", false
+}
+
+// formatAssignment renders a new key = value line.
+func formatAssignment(key string, value any) string {
+	return key + " = " + formatTOMLValue(value)
+}
+
+// formatTOMLValue renders a Go value as a TOML literal: strings quoted,
+// booleans bare.
+func formatTOMLValue(value any) string {
+	switch v := value.(type) {
+	case bool:
+		return strconv.FormatBool(v)
+	case string:
+		return `"` + v + `"`
+	default:
+		return fmt.Sprint(v)
+	}
 }
