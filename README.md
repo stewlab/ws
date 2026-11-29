@@ -4,10 +4,10 @@ A standalone workspace & container manager: declarative TOML profiles, multi-OS 
 
 ## Quick start
 
-**Install** — grab the archive for your platform from [releases](https://github.com/stewlab/ws-dev/releases/latest) (`ws-<os>-<arch>.tar.gz`; Windows: `.zip`) into `~/.local/bin`:
+**Install** — grab the archive for your platform from [releases](https://github.com/stewlab/ws/releases/latest) (`ws-<os>-<arch>.tar.gz`; Windows: `.zip`) into `~/.local/bin`:
 
 ```bash
-mkdir -p ~/.local/bin && curl -fsSL https://github.com/stewlab/ws-dev/releases/latest/download/ws-darwin-arm64.tar.gz | tar -xzOf - > ~/.local/bin/ws && chmod +x ~/.local/bin/ws
+mkdir -p ~/.local/bin && curl -fsSL https://github.com/stewlab/ws/releases/latest/download/ws-darwin-arm64.tar.gz | tar -xzOf - ws-darwin-arm64 > ~/.local/bin/ws && chmod +x ~/.local/bin/ws
 ```
 
 If `ws` is "command not found", add `~/.local/bin` to your `PATH`.
@@ -20,7 +20,7 @@ ws init    # interactive wizard → .ws/config.toml
 ws run     # build (first time), start, and attach
 ```
 
-Default OS is Ubuntu on your native architecture. Starter templates scaffold purpose-built workspaces: `ws init --template minimal|dev|rust|python|desktop|server`.
+Default OS is Ubuntu on your native architecture. Starter templates scaffold purpose-built workspaces: `ws init --template minimal|dev|rust|python|desktop|server`. On Linux, `ws doctor` also checks the user-namespace permission the embedded engine needs — Ubuntu 23.10+ restricts it by default (see [docs/runtimes.md](docs/runtimes.md)).
 
 ## Screens
 
@@ -41,7 +41,7 @@ ws stop             # stop container             ws logs [-f]    # container/ser
 ws run --gui x11 -- xeyes   # GUI app as a native window (Linux socket / macOS XQuartz)
 ```
 
-Every command documents itself — `ws --help`, `ws <command> --help`. Highlights: `ws backup` (Borg/Rclone; rehearse with `--dry-run`), `ws volume backup|restore`, `ws module enable forgejo|ollama|sccache|registry`, `ws expose <svc> <localhost|lan>`, `ws task`, `ws lua`, `ws os|template|runtime export`, `ws security audit`, `ws wasm build`.
+Every command documents itself — `ws --help`, `ws <command> --help`. Highlights: `ws doctor` (one-pass preflight: config, runtime, paths, OS, modules), `ws backup` (Borg/Rclone; rehearse with `--dry-run`), `ws volume backup|restore`, `ws module enable forgejo|ollama|sccache|registry`, `ws expose <svc> <localhost|lan>`, `ws task`, `ws lua`, `ws os|template|runtime export`, `ws security audit`, `ws wasm build`.
 
 ## Architectures
 
@@ -69,7 +69,7 @@ make install                  # host build via Go 1.27+; see docs/building.md fo
 
 | Document | Contents |
 |---|---|
-| [docs/configuration.md](docs/configuration.md) | `.ws/config.toml` reference, GUI modes, profiles |
+| [docs/configuration.md](docs/configuration.md) | `.ws/config.toml` reference, network modes, GUI modes, profiles |
 | [docs/macos-gui.md](docs/macos-gui.md) | GUI apps on macOS via XQuartz (setup, `xhost`, troubleshooting) |
 | [docs/macos-setup.md](docs/macos-setup.md) | macOS runtimes, podman machine, emulation notes |
 | [docs/os-images.md](docs/os-images.md) | OS templates, image customization, arch/emulation behavior |
