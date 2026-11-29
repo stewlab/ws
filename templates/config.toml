@@ -42,8 +42,18 @@ gui_mode = "none"
 #   none     - Ephemeral writable container layer
 home_mode = "isolated"
 
-# Network: host (required by spod) | private (external runtimes; isolated with host-gateway)
-network_mode = "host"
+# Network isolation — how the container attaches, and how service ports publish.
+#   private - Bridge network (external runtimes): services bind inside the
+#             container, ports publish to the host per `exposure` (see
+#             [security] default_exposure), and the host stays reachable via
+#             host.containers.internal / host.docker.internal aliases.
+#   host    - Shares the host's network namespace (Linux): no isolation,
+#             ports are ignored, and everything binds on the host directly.
+#             Required by spod; on macOS/Windows an external engine's host
+#             network is its VM's, so configured ports go unpublished.
+# Omitted, a saved config loads as host (the built-in default); the wizard
+# and `ws init --template` write the runtime-appropriate value here.
+# network_mode = "private"
 
 # Runtime directory sharing: minimal (sockets only) | all
 share_runtime = "minimal"

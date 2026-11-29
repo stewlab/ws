@@ -10,22 +10,39 @@ deliberately not consulted — the declarative file lives in `.ws/`.
 version = "1"
 default_profile = "arch"
 
+# [defaults] is the base profile; named [profiles.<name>] overlay it. Every
+# key below is valid in a profile too.
 [defaults]
-os = "arch"              # arch | ubuntu | fedora | alpine | freebsd
-arch = "native"
-runtime = "auto"         # auto | spod | podman | docker | nerdctl
-gui_mode = "none"        # none | sway | labwc | cage | direct | x11
-home_mode = "isolated"   # isolated | host | none
-home_volume = ".ws/volumes"  # where isolated home data lives: a path (default: <workspace>/.ws/volumes/<container>-home) or "engine" for a named engine volume
-network_mode = "host"    # private | host (spod supports host only)
+os = "arch"                    # arch | ubuntu | fedora | alpine | freebsd (or an OS module id)
+arch = "native"                # native | x86_64 | aarch64 | riscv64 (aliases amd64/arm64 normalize on load)
+runtime = "auto"               # auto | spod | podman | docker | nerdctl (or a runtime module id)
+gui_mode = "none"              # none | sway | labwc | cage | direct | x11
+home_mode = "isolated"         # isolated | host | none
+home_volume = ".ws/volumes"    # where isolated home data lives: a path (default: <workspace>/.ws/volumes/<container>-home) or "engine" for a named engine volume
+network_mode = "host"          # private | host — see "Network Modes" below
 nested_container_mode = "off"  # nested | shared | off
-shm_size = "2g"
-pids_limit = 8192
-terminal = "kitty"
-shell = "/usr/bin/fish"
+share_runtime = "minimal"      # minimal (sockets only) | all (wider /run sharing)
+recreate = "ask"               # what a run does on config/image drift: ask | auto | off
+shm_size = "2g"                # /dev/shm size (engine format); spod has no cgroup limits and ignores it
+pids_limit = 8192              # process limit; likewise ignored by spod
+container_name = ""            # default: ws-<directory>
+image_name = ""                # image tag; default: ws-<directory>
+terminal = "kitty"             # terminal command the GUI attachment wrapper drives
+shell = "/usr/bin/fish"        # login shell; the image's own default applies when unset
+containerfile = ""             # workspace-relative Containerfile replacing the OS image's recipe
+packages_file = ""             # workspace-relative package list replacing the built-in image's
+entrypoint = ""                # workspace-relative entrypoint script replacing the embedded one
 update_on_create = true
 update_command = "sudo pacman -Syu --noconfirm --needed openssh socat borg forgejo sccache git-lfs"
-ports = ["3000:3000", "2222:2222"]
+ports = ["3000:3000", "2222:2222"]  # published under private networking — see "Network Modes"
+sandbox = "standard"           # strict | standard | permissive | microvm
+exposure = "localhost"         # default port exposure for services and ports: localhost | lan
+uses = []                      # module names this profile activates
+
+# Accepted for forward compatibility, currently unused by image builds:
+# qemu_mode, build_context.
+# Deprecated (load with a one-time warning; `ws config migrate` rewrites):
+# distro (use os), podman_mode (use nested_container_mode).
 
 [hardware]
 gpu = true
@@ -113,6 +130,39 @@ Profiles are named overlays: `ws run <name>` merges them over `[defaults]`.
 Whole-workspace starter templates also ship built in (`ws init --template
 minimal|dev|rust|python|desktop|server`), and `ws template export <name>`
 ejects one for editing.
+
+## Network Modes (`network_mode`)
+
+`network_mode` decides how the container attaches to networking and what
+happens to service ports. The wizard and `ws init --template` write the
+runtime-appropriate value when a configuration is created — `host` for the
+embedded spod engine, `private` for external runtimes — and an existing
+value is never rewritten.
+
+**`private`** (external runtimes: podman, docker, nerdctl) runs the
+container on an isolated bridge network:
+
+- `ports` entries publish to the host. Without an explicit bind address in
+  the port spec, `exposure` picks the interface: `localhost` (the default)
+  binds the loopback interface, `lan` binds every interface. A service's
+  own `exposure` in `[services.<name>]` or `[modules.<name>]` overrides
+  the profile default per port.
+- The workspace host is reachable from the container through the
+  `host.containers.internal` and `host.docker.internal` aliases.
+
+**`host`** shares the host's network namespace, with no isolation:
+
+- On Linux this is the machine's own stack: services bind on the host's
+  interfaces directly and `ports` entries are ignored (nothing to
+  publish — the container is already on the host network).
+- **spod supports host networking only**: its rootless design runs without
+  a bridge, so a spod workspace must keep `network_mode = "host"`. See
+  [runtimes](runtimes.md) for spod's other requirements.
+- On macOS and Windows, podman/docker engines run inside a VM: `host`
+  shares the **engine VM's** network, not the machine you are sitting at,
+  and configured ports would silently go unpublished. When a profile
+  configured on such a host has ports, ws switches it to private
+  networking and publishes them (printing a note when it does).
 
 ## GUI Modes & Display Isolation
 

@@ -729,6 +729,18 @@ func executeRun(wsRoot string, cmd *cobra.Command, args []string, _ bool) error 
 		return err
 	}
 
+	// Gate on the namespace creations a spod start needs (AppArmor on
+	// Ubuntu 23.10+ denies them): a build takes minutes and would end in
+	// the engine's opaque EPERM, so refuse here with the remedies instead.
+	if host.RuntimeName == "spod" && runtime.NativeSpodSupported {
+		if err := runtime.CheckSpodUserns(); err != nil {
+			if errors.Is(err, runtime.ErrUsernsBlocked) {
+				return err
+			}
+			fmt.Fprintf(os.Stderr, "[ws] userns probe inconclusive (%v); continuing and letting the engine report.\n", err)
+		}
+	}
+
 	// Machine-backed engines expose their VM's real share list; share-root
 	// gating below follows it instead of the stock defaults.
 	runtime.ConfigureShareProbe(host)

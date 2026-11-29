@@ -1,0 +1,23 @@
+# ws — allow the ws binary (which embeds the spod engine) to create user
+# namespaces. Ubuntu 23.10 and later deny unprivileged user namespace
+# creation by default (kernel.apparmor_restrict_unprivileged_userns), and a
+# spod container start then fails with EPERM from libcontainer's nsexec
+# stage. This profile carries the "userns," permission for the ws binary
+# only; nothing else is granted.
+#
+# Install and load:
+#   sudo install -m 0644 ws /etc/apparmor.d/ws
+#   sudo apparmor_parser -r /etc/apparmor.d/ws
+#
+# `ws doctor` reports the state of the restriction. Adjust the path list if
+# the ws binary lives elsewhere.
+
+abi <abi/4.0>,
+include <tunables/global>
+
+profile ws /usr/local/bin/ws /usr/bin/ws /home/*/.local/bin/ws /home/*/go/bin/ws flags=(unconfined) {
+  userns,
+
+  # Site-specific additions.
+  include if exists <local/ws>
+}

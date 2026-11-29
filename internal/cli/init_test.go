@@ -3,6 +3,7 @@ package cli
 import (
 	"os"
 	"path/filepath"
+	goruntime "runtime"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -32,11 +33,13 @@ func setupTestTemplates(t *testing.T) {
 		"templates/profiles/server/ws.lua":      &fstest.MapFile{Data: serverLua},
 		"templates/sites/index.html":            &fstest.MapFile{Data: siteHtml},
 	}
-	// OS module definitions and every profile template ride along: config
-	// validation discovers the shipped OS set through the same embedded FS,
-	// and `--template <name>` reads profiles/<name>/config.toml from it.
+	// OS module definitions, runtime module definitions, and every profile
+	// template ride along: config validation discovers the shipped OS and
+	// runtime sets through the same embedded FS, and `--template <name>`
+	// reads profiles/<name>/config.toml from it.
 	for _, root := range []string{
 		filepath.Join("..", "..", "templates", "images", "os"),
+		filepath.Join("..", "..", "templates", "runtimes"),
 		filepath.Join("..", "..", "templates", "profiles"),
 	} {
 		_ = filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
@@ -160,6 +163,157 @@ func TestInit_YesDoesNotOverwriteExistingConfig(t *testing.T) {
 	}
 }
 
+// TestInit_TemplateNetworkFollowsRuntime locks the fresh-configuration
+// network default: template configs are runtime-neutral, and init resolves
+// and writes the mode the chosen runtime needs (host for the embedded
+// engine, private for external runtimes) — an explicit --network wins.
+func TestInit_TemplateNetworkFollowsRuntime(t *testing.T) {
+	setupTestTemplates(t)
+
+	autoWant := "private"
+	if goruntime.GOOS == "linux" {
+		autoWant = "host" // auto resolves to the embedded engine where it can run
+	}
+	for _, tc := range []struct {
+		name, runtime, network, want string
+	}{
+		{"no runtime flag follows auto", "", "", autoWant},
+		{"external runtime defaults private", "podman", "", "private"},
+		{"embedded engine requires host", "spod", "", "host"},
+		{"explicit network wins", "podman", "host", "host"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tmpDir := t.TempDir()
+			cmd := newInitCommand(tmpDir)
+			args := []string{"--dir", tmpDir, "--template", "server"}
+			if tc.runtime != "" {
+				args = append(args, "--runtime", tc.runtime)
+			}
+			if tc.network != "" {
+				args = append(args, "--network", tc.network)
+			}
+			cmd.SetArgs(args)
+			if err := cmd.Execute(); err != nil {
+				t.Fatalf("ws init failed: %v", err)
+			}
+			cfg, err := config.Load(filepath.Join(tmpDir, ".ws", "config.toml"), tmpDir)
+			if err != nil {
+				t.Fatalf("loading the generated config: %v", err)
+			}
+			if cfg.Defaults.NetworkMode != tc.want {
+				t.Fatalf("network_mode = %q, want %q", cfg.Defaults.NetworkMode, tc.want)
+			}
+		})
+	}
+}
+
+// TestInit_TemplateKeepsComments locks the textual flag application: the
+// template is the user's starting document, so its comments survive flag
+// application instead of being reformatted away by a load+save round-trip.
+func TestInit_TemplateKeepsComments(t *testing.T) {
+	setupTestTemplates(t)
+	tmpDir := t.TempDir()
+	cmd := newInitCommand(tmpDir)
+	cmd.SetArgs([]string{"--dir", tmpDir, "--template", "server", "--name", "renamed-appliance", "--yes"})
+	if err := cmd.Execute(); err != nil {
+		t.Fatalf("ws init failed: %v", err)
+	}
+	saved, err := os.ReadFile(filepath.Join(tmpDir, ".ws", "config.toml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(saved)
+	if !strings.Contains(text, "# ws Server Container Configuration") {
+		t.Fatalf("template header comment lost:\n%s", text)
+	}
+	if !strings.Contains(text, "# Ubuntu LTS: multi-arch (native arm64 on Apple Silicon), 5-year support,") {
+		t.Fatalf("[defaults] comment block lost:\n%s", text)
+	}
+	if !strings.Contains(text, `container_name = "renamed-appliance"`) {
+		t.Fatalf("container_name was not applied:\n%s", text)
+	}
+	if strings.Contains(text, `container_name = "ws-server"`) {
+		t.Fatalf("template's container_name was not replaced:\n%s", text)
+	}
+}
+
+func TestApplyTOMLSets(t *testing.T) {
+	doc := `# leading comment
+version = "1"
+
+[defaults]
+os = "ubuntu"
+network_mode = "host"
+
+[hardware]
+gpu = true       # bind devices
+`
+	out := string(applyTOMLSets([]byte(doc), map[string]map[string]any{
+		"defaults": {"os": "arch", "share_runtime": "minimal"},
+		"hardware": {"audio": false},
+		"envs":     {"COLORTERM": "truecolor"}, // table absent → appended
+	}))
+
+	if !strings.Contains(out, `os = "arch"`) {
+		t.Fatalf("os was not replaced:\n%s", out)
+	}
+	if !strings.Contains(out, `network_mode = "host"`) {
+		t.Fatalf("unlisted key was modified:\n%s", out)
+	}
+	// An inserted key lands right after its table's header.
+	if !strings.Contains(out, "[defaults]\nshare_runtime = \"minimal\"\n") {
+		t.Fatalf("share_runtime was not inserted after [defaults]:\n%s", out)
+	}
+	// Replacement preserves the trailing comment and its alignment.
+	if !strings.Contains(out, "gpu = true       # bind devices") {
+		t.Fatalf("gpu line comment or alignment lost:\n%s", out)
+	}
+	if !strings.Contains(out, "[hardware]\naudio = false\n") {
+		t.Fatalf("audio was not inserted into [hardware]:\n%s", out)
+	}
+	if !strings.Contains(out, "[envs]\nCOLORTERM = \"truecolor\"") {
+		t.Fatalf("missing table was not appended:\n%s", out)
+	}
+	if !strings.Contains(out, "# leading comment") {
+		t.Fatalf("leading comment lost:\n%s", out)
+	}
+
+	// Applying the same sets again is a no-op: nothing is duplicated.
+	once := applyTOMLSets([]byte(doc), map[string]map[string]any{
+		"defaults": {"share_runtime": "minimal"},
+	})
+	twice := string(applyTOMLSets(once, map[string]map[string]any{
+		"defaults": {"share_runtime": "minimal"},
+	}))
+	if strings.Count(twice, "share_runtime") != 1 {
+		t.Fatalf("repeated application duplicated the key:\n%s", twice)
+	}
+}
+
+func TestTOMLTableValue(t *testing.T) {
+	doc := []byte(`version = "1"
+
+[defaults]
+runtime = "auto"
+pids_limit = 8192
+
+[hardware]
+gpu = true
+`)
+	if v, ok := tomlTableValue(doc, "defaults", "runtime"); !ok || v != "auto" {
+		t.Fatalf("runtime = %q, %v; want \"auto\", true", v, ok)
+	}
+	if v, ok := tomlTableValue(doc, "defaults", "pids_limit"); !ok || v != "8192" {
+		t.Fatalf("pids_limit = %q, %v; want \"8192\", true", v, ok)
+	}
+	if _, ok := tomlTableValue(doc, "hardware", "runtime"); ok {
+		t.Fatal("runtime must not be found in [hardware]")
+	}
+	if _, ok := tomlTableValue(doc, "defaults", "missing"); ok {
+		t.Fatal("absent key reported as present")
+	}
+}
+
 // TestInit_TemplateProfiles runs every shipped profile template
 // end-to-end: init must write a config that loads and validates, carry the
 // values the template advertises, and copy companion files (package lists)
@@ -217,5 +371,22 @@ func TestInit_TemplateProfiles(t *testing.T) {
 				t.Fatalf("companion %s present=%v, want %v (%v)", pkgs, err == nil, tc.wantPkgs, err)
 			}
 		})
+	}
+}
+
+// TestInit_TemplateRejectsInvalidFlags pins the post-write validation: a
+// flag value no runtime accepts fails at init with the validator's message,
+// instead of writing a config that only breaks at the next `ws run`.
+func TestInit_TemplateRejectsInvalidFlags(t *testing.T) {
+	setupTestTemplates(t)
+	tmpDir := t.TempDir()
+	cmd := newInitCommand(tmpDir)
+	cmd.SetArgs([]string{"--dir", tmpDir, "--template", "minimal", "--network", "bogus", "--yes"})
+	err := cmd.Execute()
+	if err == nil {
+		t.Fatal("init must reject an invalid --network value")
+	}
+	if !strings.Contains(err.Error(), "network_mode") {
+		t.Fatalf("the error must name the offending key, got: %v", err)
 	}
 }

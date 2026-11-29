@@ -21,7 +21,6 @@ arch = "native"
 runtime = "auto"
 gui_mode = "labwc"       # nested Wayland desktop — needs host Wayland
 home_mode = "isolated"
-network_mode = "host"
 share_runtime = "minimal"
 nested_container_mode = "off"
 shm_size = "2g"

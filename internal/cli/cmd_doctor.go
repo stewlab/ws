@@ -2,6 +2,7 @@ package cli
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 
@@ -79,6 +80,20 @@ func newDoctorCommand(wsRoot string) *cobra.Command {
 				add("runtime", "fail", detail, "the embedded engine is Linux-only; pick a runtime module (`ws runtime list`)")
 			} else {
 				add("runtime", "pass", detail, hint)
+			}
+
+			// 2b. spod starts containers by unsharing user, mount, PID, IPC
+			// and UTS namespaces; Ubuntu 23.10+ AppArmor can deny exactly
+			// that (docs/runtimes.md documents both remedies).
+			if host.RuntimeName == "spod" && runtime.NativeSpodSupported {
+				switch err := runtime.CheckSpodUserns(); {
+				case err == nil:
+					add("userns", "pass", "namespace creations for container starts are permitted", "")
+				case errors.Is(err, runtime.ErrUsernsBlocked):
+					add("userns", "fail", err.Error(), "docs/runtimes.md — the AppArmor profile or the sysctl named above fixes container start")
+				default:
+					add("userns", "warn", fmt.Sprintf("probe inconclusive: %v", err), "container start may still fail with the engine's own error")
+				}
 			}
 
 			// 3. Workspace + home-volume bind visibility.

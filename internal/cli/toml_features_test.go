@@ -5,11 +5,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"testing/fstest"
 
 	"ws/internal/config"
 	"ws/internal/osinfo"
-	"ws/internal/template"
 )
 
 func TestTomlConfigFeaturesAndLocalOverrides(t *testing.T) {
@@ -292,11 +290,9 @@ port = "11434"
 }
 
 func TestInitTemplateOverwriteGuard(t *testing.T) {
-	template.SetFS(fstest.MapFS{
-		"templates/profiles/server/config.toml": &fstest.MapFile{Data: []byte(`container_name = "ws-server"`)},
-		"templates/profiles/server/ws.lua":      &fstest.MapFile{Data: []byte(`-- lua`)},
-	})
-	t.Cleanup(func() { template.SetFS(nil) })
+	// The full shipped template set: the post-write validation loads the
+	// generated config, which discovers the shipped OS set through the FS.
+	setupTestTemplates(t)
 
 	targetDir := t.TempDir()
 	dotWS := filepath.Join(targetDir, ".ws")
