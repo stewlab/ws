@@ -124,6 +124,9 @@ redistribute (e.g. in `~/.local/share/licenses/ws/`).
 
 spod storage follows `engine.DefaultRoot`: `SPOD_ROOT` overrides
 `XDG_DATA_HOME/spod/storage` (default `~/.local/share/spod/storage`).
-Private networking stays opt-in: spod requires host networking — pass
-`--net host` (or select it in `ws init`) — and ws never silently weakens
-the request.
+spod runs host networking only — `ws init` writes `network_mode = "host"`
+for it — while fresh configurations on external runtimes default to
+private networking. An explicit `network_mode` in the config always wins,
+and where host networking cannot reach the real host (an engine VM on
+macOS/Windows), ws publishes configured ports on private networking
+instead and says so.

@@ -4,13 +4,27 @@ A standalone workspace & container manager: declarative TOML profiles, multi-OS 
 
 ## Quick start
 
-**Install** — grab the archive for your platform from [releases](https://github.com/stewlab/ws/releases/latest) (`ws-<os>-<arch>.tar.gz`; Windows: `.zip`) into `~/.local/bin`:
+**Install** — archives for every platform ship on [releases](https://github.com/stewlab/ws/releases/latest) as `ws-<os>-<arch>.tar.gz` (Windows: `.zip`) with a `checksums.txt`. The binary is a single static executable — put it on your `PATH`:
+
+macOS (Apple Silicon; Intel swaps `arm64` for `amd64`):
 
 ```bash
 mkdir -p ~/.local/bin && curl -fsSL https://github.com/stewlab/ws/releases/latest/download/ws-darwin-arm64.tar.gz | tar -xzOf - ws-darwin-arm64 > ~/.local/bin/ws && chmod +x ~/.local/bin/ws
 ```
 
-If `ws` is "command not found", add `~/.local/bin` to your `PATH`.
+Linux (`amd64` shown; `arm64`, `riscv64`, `386`, `arm` likewise):
+
+```bash
+mkdir -p ~/.local/bin && curl -fsSL https://github.com/stewlab/ws/releases/latest/download/ws-linux-amd64.tar.gz | tar -xzOf - ws-linux-amd64 > ~/.local/bin/ws && chmod +x ~/.local/bin/ws
+```
+
+Windows (PowerShell; the archive carries the platform-suffixed name — rename it):
+
+```powershell
+Invoke-WebRequest https://github.com/stewlab/ws/releases/latest/download/ws-windows-amd64.zip -OutFile "$env:TEMP\ws.zip"
+Expand-Archive -Force "$env:TEMP\ws.zip" "$env:LOCALAPPDATA\Programs\ws"
+Move-Item -Force "$env:LOCALAPPDATA\Programs\ws\ws-windows-amd64.exe" "$env:LOCALAPPDATA\Programs\ws\ws.exe"
+```
 
 **Create and enter a workspace** (the only two commands you need):
 
@@ -20,7 +34,7 @@ ws init    # interactive wizard → .ws/config.toml
 ws run     # build (first time), start, and attach
 ```
 
-Default OS is Ubuntu on your native architecture. Starter templates scaffold purpose-built workspaces: `ws init --template minimal|dev|rust|python|desktop|server`. On Linux, `ws doctor` also checks the user-namespace permission the embedded engine needs — Ubuntu 23.10+ restricts it by default (see [docs/runtimes.md](docs/runtimes.md)).
+Default OS is Ubuntu on your native architecture. Fresh configurations default to private networking on external runtimes and host networking on the embedded spod engine. Starter templates scaffold purpose-built workspaces: `ws init --template minimal|dev|rust|python|desktop|server`. On Linux, `ws doctor` also checks the user-namespace permission the embedded engine needs — Ubuntu 23.10+ restricts it by default (see [docs/runtimes.md](docs/runtimes.md)).
 
 ## Screens
 
@@ -28,20 +42,75 @@ Default OS is Ubuntu on your native architecture. Starter templates scaffold pur
 |---|---|
 | ![Terminal UI dashboard](docs/screenshots/readme-tui.png) | ![Interactive init wizard](docs/screenshots/readme-init.png) |
 
-| Workspace status | Command reference |
+## Commands
+
+Every command documents itself — `ws --help`, `ws <command> --help`.
+
+**Workspaces**
+
+| Command | Description |
 |---|---|
-| ![ws status output](docs/screenshots/readme-status.png) | ![ws --help overview](docs/screenshots/readme-help.png) |
+| `ws run [profile] [-- cmd]` | Start or attach to a container workspace session |
+| `ws start [profile]` | Start the container in the background without attaching |
+| `ws stop` | Stop the running workspace container |
+| `ws status [-j]` | Runtime, image, and container state for a profile |
+| `ws logs [-f] [-s <service>]` | Container, app, or service logs |
+| `ws recreate` | Recreate container from image (drops container, keeps home volume) |
+| `ws rename <name>` | Rename the workspace container and update the configuration |
+| `ws rm` | Stop and remove (retained in storage trash for spod) |
+| `ws clean` | Remove container, image, cached template exports, and storage trash |
 
-## Everyday commands
+**Setup & configuration**
 
-```sh
-ws                  # interactive TUI            ws web          # browser dashboard + console (127.0.0.1:8484)
-ws run [-- cmd]     # start/attach session       ws status [-j]  # runtime, image, volume, drift
-ws stop             # stop container             ws logs [-f]    # container/service logs
-ws run --gui x11 -- xeyes   # GUI app as a native window (Linux socket / macOS XQuartz)
-```
+| Command | Description |
+|---|---|
+| `ws init` | Interactive setup wizard to configure container OS, GUI, and isolation |
+| `ws bootstrap` | Run the interactive bootstrap wizard from `.ws/config.toml` or `.ws/ws.lua` |
+| `ws config` | Inspect, get, set, or edit TOML configuration |
+| `ws migrate` | Rewrite deprecated config keys to their canonical form |
+| `ws doctor` | One-pass preflight: config, runtime, connection, paths, OS, modules |
+| `ws token` | Show or rotate the shared workspace access token |
 
-Every command documents itself — `ws --help`, `ws <command> --help`. Highlights: `ws doctor` (one-pass preflight: config, runtime, paths, OS, modules), `ws backup` (Borg/Rclone; rehearse with `--dry-run`), `ws volume backup|restore`, `ws module enable forgejo|ollama|sccache|registry`, `ws expose <svc> <localhost|lan>`, `ws task`, `ws lua`, `ws os|template|runtime export`, `ws security audit`, `ws wasm build`.
+**Images, templates & modules**
+
+| Command | Description |
+|---|---|
+| `ws os` | List, build, and export workspace OS images |
+| `ws template` | Manage and export embedded Containerfiles, configs, and kiosk scripts |
+| `ws runtime` | Discover, inspect, and export container runtime modules |
+| `ws module` | Discover, inspect, enable, and manage container modules |
+| `ws qemu` | Inspect and manage rootless QEMU user-mode sysroots |
+
+**Services, exposure & security**
+
+| Command | Description |
+|---|---|
+| `ws expose <svc> <localhost\|lan>` | Set network exposure scope for a module or all modules |
+| `ws security` | Audit workspace security posture, exposure, and isolation boundaries |
+| `ws task` | List or execute workspace tasks from `.ws/config.toml` or `.ws/ws.lua` |
+
+**Backups & data**
+
+| Command | Description |
+|---|---|
+| `ws backup` | Back up workspace sources with Borg and Rclone (`--dry-run` rehearses) |
+| `ws backup-verify` | Verify Borg backup repository integrity |
+| `ws volume` | Inspect, list, back up, and restore container persistent volumes |
+| `ws storage` | Back up and restore the embedded engine's container storage |
+
+**Interfaces & internals**
+
+| Command | Description |
+|---|---|
+| `ws` / `ws tui` | Interactive Terminal UI (dashboard, operating systems, templates) |
+| `ws web` | Browser dashboard + console (authenticated; default `:8484`) |
+| `ws lua` | Run a standalone Lua script, evaluate an expression, or start a REPL |
+| `ws remote` | Manage consume-only remote ws appliance connections across the LAN |
+| `ws spod` | Standalone, rootless, daemonless OCI containers (embedded engine) |
+| `ws wasm` | WebAssembly (wasm32) compilation and browser container export helpers |
+| `ws version` | Print detailed version information |
+
+GUI apps run as native windows: `ws run --gui x11 -- xeyes` (Linux socket / macOS XQuartz).
 
 ## Architectures
 
@@ -67,20 +136,10 @@ make install                  # host build via Go 1.27+; see docs/building.md fo
 
 ## Documentation
 
-| Document | Contents |
-|---|---|
-| [docs/configuration.md](docs/configuration.md) | `.ws/config.toml` reference, network modes, GUI modes, profiles |
-| [docs/macos-gui.md](docs/macos-gui.md) | GUI apps on macOS via XQuartz (setup, `xhost`, troubleshooting) |
-| [docs/macos-setup.md](docs/macos-setup.md) | macOS runtimes, podman machine, emulation notes |
-| [docs/os-images.md](docs/os-images.md) | OS templates, image customization, arch/emulation behavior |
-| [docs/backups.md](docs/backups.md) | Backup scopes, verification, remote repos, mirrors |
-| [docs/server-modules.md](docs/server-modules.md) | Forgejo/Ollama/sccache/registry modules, server appliance, remotes |
-| [docs/service-modules.md](docs/service-modules.md) | The `module.toml` format: schema, discovery, authoring walkthrough |
-| [docs/architecture.md](docs/architecture.md) | Design rationale, comparison vs Docker/Distrobox/Devcontainers |
-| [docs/security.md](docs/security.md) | Localhost defaults, LAN exposure, sandbox levels, trash retention |
-| [docs/storage.md](docs/storage.md) | Volumes, `home_mode`, failure handling |
-| [docs/scripting.md](docs/scripting.md) + [docs/LUA_API.md](docs/LUA_API.md) | Lua SDK, tasks, bootstrap |
-| [docs/building.md](docs/building.md) · [docs/runtimes.md](docs/runtimes.md) · [docs/runtime-modules.md](docs/runtime-modules.md) · [docs/os-modules.md](docs/os-modules.md) | Build, engine + module definition formats |
-| [docs/web.md](docs/web.md) · [docs/migration.md](docs/migration.md) · [docs/readme-options/](docs/readme-options/) | Web UI, migration, alt README framings |
+**Using ws** — [configuration reference](docs/configuration.md) (every key, network modes, profiles) · [GUI apps on macOS](docs/macos-gui.md) · [macOS setup](docs/macos-setup.md) · [backups](docs/backups.md) · [storage & volumes](docs/storage.md) · [security](docs/security.md)
+
+**Extending** — [service modules](docs/service-modules.md) · [server appliance](docs/server-modules.md) · [runtime modules](docs/runtime-modules.md) · [OS modules](docs/os-modules.md) · [Lua scripting](docs/scripting.md) · [Lua API](docs/LUA_API.md)
+
+**Internals & operations** — [architecture](docs/architecture.md) · [runtimes & engines](docs/runtimes.md) · [OS images & emulation](docs/os-images.md) · [building from source](docs/building.md) · [web UI](docs/web.md) · [migration](docs/migration.md)
 
 > `--distro` / `distro = "..."` are deprecated aliases for `--os` / `os = "..."` — accepted on load, never written back.

@@ -2368,6 +2368,11 @@
       <p>Displaying real-time telemetry for workspace <code id="liveWorkspaceDir">.</code></p>
     </div>
 
+    <div id="staticNotice" class="gfm-alert note">
+      <div class="gfm-alert-title">🖥️ Static preview</div>
+      <p>This is the ws dashboard shell with sample data. Start <code>ws web</code> in a workspace and open this page from it for live telemetry, the container console, and logs.</p>
+    </div>
+
     <div class="grid-3">
       <div class="card">
         <div class="card-title">
@@ -3191,6 +3196,7 @@ $ </div>
         const data = await res.json();
         window.lastLiveStatus = data;
         document.getElementById('serverNotice').style.display = 'block';
+        document.getElementById('staticNotice').style.display = 'none';
 
         const wsDir = data.workspace_dir || '.';
         const shortWs = wsDir.split('/').filter(Boolean).pop() || 'workspace';
