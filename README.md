@@ -26,6 +26,13 @@ Expand-Archive -Force "$env:TEMP\ws.zip" "$env:LOCALAPPDATA\Programs\ws"
 Move-Item -Force "$env:LOCALAPPDATA\Programs\ws\ws-windows-amd64.exe" "$env:LOCALAPPDATA\Programs\ws\ws.exe"
 ```
 
+**If `ws` isn't found after install**, `~/.local/bin` isn't on your `PATH`. Run the line for your shell, then reopen the terminal:
+
+```sh
+echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc   # Zsh (macOS default, common on Linux)
+echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc  # Bash (default on most Linux distros)
+```
+
 **Create and enter a workspace** (the only two commands you need):
 
 ```sh
