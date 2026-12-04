@@ -18,12 +18,16 @@ Linux (`amd64` shown; `arm64`, `riscv64`, `386`, `arm` likewise):
 mkdir -p ~/.local/bin && curl -fsSL https://github.com/stewlab/ws/releases/latest/download/ws-linux-amd64.tar.gz | tar -xzOf - ws-linux-amd64 > ~/.local/bin/ws && chmod +x ~/.local/bin/ws
 ```
 
-Windows (PowerShell; the archive carries the platform-suffixed name — rename it):
+Windows (PowerShell; the archive carries the platform-suffixed name — rename it; ARM machines swap `arm64`):
 
 ```powershell
-Invoke-WebRequest https://github.com/stewlab/ws/releases/latest/download/ws-windows-amd64.zip -OutFile "$env:TEMP\ws.zip"
-Expand-Archive -Force "$env:TEMP\ws.zip" "$env:LOCALAPPDATA\Programs\ws"
-Move-Item -Force "$env:LOCALAPPDATA\Programs\ws\ws-windows-amd64.exe" "$env:LOCALAPPDATA\Programs\ws\ws.exe"
+$dir = "$env:LOCALAPPDATA\Programs\ws"
+Invoke-WebRequest https://github.com/stewlab/ws/releases/latest/download/ws-windows-amd64.exe.zip -OutFile "$env:TEMP\ws.zip"
+Expand-Archive -Force "$env:TEMP\ws.zip" $dir
+Move-Item -Force "$dir\ws-windows-amd64.exe" "$dir\ws.exe"
+# $dir is not on PATH by default; registers it for future terminals
+$path = [Environment]::GetEnvironmentVariable('Path', 'User')
+if (($path -split ';') -notcontains $dir) { [Environment]::SetEnvironmentVariable('Path', "$dir;$path", 'User') }
 ```
 
 **If `ws` isn't found after install**, `~/.local/bin` isn't on your `PATH`. Run the line for your shell, then reopen the terminal:
