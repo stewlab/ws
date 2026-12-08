@@ -20,6 +20,7 @@
 name: Release
 
 on:
+  workflow_dispatch:
   push:
     tags: ["v*"]
 
@@ -80,9 +81,20 @@ jobs:
           for f in ws-windows-*; do zip -q "$f.zip" "$f"; done
           sha256sum *.tar.gz *.zip > checksums.txt
 
+      - name: Upload release archives
+        if: ${{ !env.ACT }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ws-release-archives
+          path: |
+            dist/out/*.tar.gz
+            dist/out/*.zip
+            dist/out/checksums.txt
+          retention-days: 7
+
       - name: Create the release with the archives attached
-        # Skipped under act (no token); on GitHub the tag push publishes.
-        if: env.GITHUB_TOKEN != ''
+        # Skipped under act and workflow_dispatch (only v* tag pushes publish).
+        if: ${{ !env.ACT && startsWith(github.ref, 'refs/tags/v') }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

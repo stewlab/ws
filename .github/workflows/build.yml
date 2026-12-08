@@ -96,6 +96,39 @@ jobs:
             fi
           fi
 
+      - name: Upload artifact
+        if: ${{ !env.ACT }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ws-linux-amd64
+          path: dist/amd64/ws
+          retention-days: 1
+
+  # ── Non-Linux target compile matrix ─────────────────────────────────────
+  # Ensures windows, freebsd, and darwin (both amd64 and arm64) compile with
+  # CGO disabled on every PR targeting main before a tag release runs.
+  cross-compile-check:
+    name: Cross-compile check (windows, darwin, freebsd)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Compile all non-Linux release targets (CGO_ENABLED=0)
+        run: |
+          for target in darwin/amd64 darwin/arm64 windows/amd64 windows/arm64 freebsd/amd64 freebsd/arm64; do
+            os=${target%/*}; arch=${target#*/}
+            echo "Checking GOOS=$os GOARCH=$arch..."
+            CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build ./...
+          done
+
 
   # ── darwin build + vet + test ───────────────────────────────────────────
   # macOS is a verified platform for the runtime-module path (podman
